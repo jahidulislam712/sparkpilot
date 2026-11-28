@@ -1,0 +1,104 @@
+// use prisma-8
+
+model Conversation {
+  id                  String             @id @onCreate(cuid(2))
+  organizationId      String
+  botId               String
+  visitorId           String
+  status              ConversationStatus @default(BOT_ACTIVE)
+  assignedToId        String?            // human agent (User) who took over
+  visitorName         String?
+  visitorEmail        String?
+  origin              String?
+  summary             String?
+  sentiment           Sentiment?
+  tags                String[]
+  csatScore           Int?
+  firstResponseAt     DateTime?
+  lastMessageAt       DateTime           @default(now())
+  visitorLastSeenAt   DateTime?          // read-state for visitor side
+  agentLastReadAt     DateTime?          // read-state for agent inbox (unread = lastMessageAt > agentLastReadAt)
+  closedAt            DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @onCreate(now()) @onUpdate(now())
+  bot                 Bot                @relation(fields: [botId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  assignedTo          User?              @relation("ConversationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  messages  Message[]
+  toolCalls ToolCall[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status, lastMessageAt])
+  @@index([botId, createdAt])
+  @@index([assignedToId])
+}
+
+model Message {
+  id             String      @id @onCreate(cuid(2))
+  organizationId String
+  conversationId String
+  role           MessageRole
+  content        String
+  citations      Json?
+  model          String?
+  tokensIn       Int?
+  tokensOut      Int?
+  latencyMs      Int?
+  retrievalScore Float?      // top retrieval score; low => knowledge gap
+  feedback       Int?        // -1, 0, 1
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @onCreate(now()) @onUpdate(now())
+  conversation   Conversation @relation(fields: [conversationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([organizationId, createdAt])
+}
+
+model ToolCall {
+  id             String         @id @onCreate(cuid(2))
+  organizationId String
+  conversationId String
+  toolName       String
+  input          Json
+  output         Json?
+  status         ToolCallStatus
+  error          String?
+  durationMs     Int?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @onCreate(now()) @onUpdate(now())
+  conversation   Conversation   @relation(fields: [conversationId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, toolName, createdAt])
+}
+
+model Ticket {
+  id             String         @id @onCreate(cuid(2))
+  organizationId String
+  conversationId String?        // optional: composite FK enforced in SQL migration
+  subject        String
+  summary        String?
+  status         TicketStatus   @default(OPEN)
+  priority       TicketPriority @default(NORMAL)
+  assignedToId   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @onCreate(now()) @onUpdate(now())
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignedTo     User?          @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, priority])
+}
+
+model Lead {
+  id             String       @id @onCreate(cuid(2))
+  organizationId String
+  conversationId String?      // optional: composite FK enforced in SQL migration
+  name           String
+  email          String
+  message        String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @onCreate(now()) @onUpdate(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}

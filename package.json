@@ -14,7 +14,10 @@
     "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "db:emit": "pnpm --filter @sparkpilot/db db:emit",
+    "db:init": "pnpm --filter @sparkpilot/db db:init",
+    "db:status": "pnpm --filter @sparkpilot/db db:status"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

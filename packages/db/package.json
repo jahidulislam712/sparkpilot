@@ -2,6 +2,22 @@
   "name": "@sparkpilot/db",
   "private": true,
   "scripts": {
-    "typecheck": "node -e \"process.exit(0)\""
+    "typecheck": "tsc --noEmit",
+    "db:emit": "prisma contract emit",
+    "db:init": "prisma db init",
+    "db:status": "prisma migration status"
+  },
+  "dependencies": {
+    "@prisma/orm-postgres": "8.0.0-rc.25",
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@prisma/cli-engine": "0.10.4",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "prisma": "8.0.0-rc.36",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

@@ -1,0 +1,74 @@
+// use prisma-8
+
+model Bot {
+  id              String    @id @onCreate(cuid(2))
+  organizationId  String
+  name            String
+  publicKey       String    @unique // safe to embed in widget
+  systemPrompt    String    @default("")
+  welcomeMessage  String    @default("Hi! How can I help?")
+  theme           Json      @default(json`{}`)
+  allowedDomains  String[]
+  enabledTools    String[]
+  embeddingModel  String    // chunks must match; re-embed when changed
+  isActive        Boolean   @default(true)
+  handoffEnabled  Boolean   @default(true)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @onCreate(now()) @onUpdate(now())
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  documents     Document[]
+  conversations Conversation[]
+
+  @@unique([id, organizationId]) // target for composite FKs
+  @@index([organizationId, deletedAt])
+}
+
+model Document {
+  id                   String             @id @onCreate(cuid(2))
+  organizationId       String
+  botId                String
+  title                String
+  sourceType           DocumentSourceType
+  sourceUrl            String?
+  mimeType             String?
+  fileSize             Int?
+  checksum             String?            // sha256 of content; dedupe per bot
+  extractedText        String?            // kept so re-chunking needs no original file
+  status               DocumentStatus     @default(PENDING)
+  errorCode            String?
+  errorMessage         String?
+  retryCount           Int                @default(0)
+  chunkCount           Int                @default(0)
+  processingStartedAt  DateTime?
+  processedAt          DateTime?
+  deletedAt            DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @onCreate(now()) @onUpdate(now())
+  bot                  Bot                @relation(fields: [botId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  chunks               Chunk[]
+
+  @@unique([id, organizationId, botId])
+  @@unique([botId, checksum])
+  @@index([organizationId, botId, status])
+}
+
+model Chunk {
+  id             String   @id @onCreate(cuid(2))
+  organizationId String
+  botId          String
+  documentId     String
+  position       Int
+  content        String
+  tokenCount     Int?
+  pageNumber     Int?
+  embedding      Raw(sql`vector(768)`)?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @onCreate(now()) @onUpdate(now())
+  document       Document @relation(fields: [documentId, organizationId, botId], references: [id, organizationId, botId], onDelete: Cascade)
+
+  @@index([organizationId, botId])
+  @@index([documentId, position])
+  // SQL migration adds: HNSW index on embedding (vector_cosine_ops) + GIN index on to_tsvector(content)
+}

@@ -1,0 +1,56 @@
+// use prisma-8
+
+model Organization {
+  id               String    @id @onCreate(cuid(2))
+  name             String
+  slug             String    @unique
+  status           OrgStatus @default(ACTIVE) // SUSPENDED by platform admin
+  stripeCustomerId String?   @unique
+  deletedAt        DateTime? // soft delete (hidden everywhere, restorable)
+  purgeAfter       DateTime? // hard-delete job runs after this (e.g. +30 days)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @onCreate(now()) @onUpdate(now())
+
+  memberships   Membership[]
+  invitations   Invitation[]
+  bots          Bot[]
+  subscriptions Subscription[]
+  usage         UsageRecord[]
+  auditLogs     AuditLog[]
+  jobs          ProcessingJob[]
+  tickets       Ticket[]
+  leads         Lead[]
+
+  @@index([deletedAt])
+}
+
+model Membership {
+  id             String     @id @onCreate(cuid(2))
+  userId         String
+  organizationId String
+  role           MemberRole
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @onCreate(now()) @onUpdate(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Invitation {
+  id             String     @id @onCreate(cuid(2))
+  organizationId String
+  email          String
+  role           MemberRole
+  tokenHash      String     @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @onCreate(now()) @onUpdate(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+}

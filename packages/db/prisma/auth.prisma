@@ -1,0 +1,52 @@
+// use prisma-8
+
+model User {
+  id           String       @id @onCreate(cuid(2))
+  email        String       @unique
+  name         String
+  passwordHash String
+  platformRole PlatformRole @default(USER) // PLATFORM_ADMIN => /admin/* access
+  emailVerifiedAt DateTime?
+  disabledAt   DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @onCreate(now()) @onUpdate(now())
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  emailTokens   EmailToken[]
+  assignedConversations Conversation[] @relation("ConversationAssignee")
+  assignedTickets       Ticket[]       @relation("TicketAssignee")
+}
+
+model RefreshToken {
+  id         String    @id @onCreate(cuid(2))
+  userId     String
+  familyId   String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  revokedAt  DateTime?
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @onCreate(now()) @onUpdate(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, familyId])
+  @@index([expiresAt])
+}
+
+model EmailToken {
+  id        String         @id @onCreate(cuid(2))
+  userId    String
+  type      EmailTokenType
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @onCreate(now()) @onUpdate(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}

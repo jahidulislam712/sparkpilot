@@ -1,0 +1,111 @@
+// use prisma-8
+
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+}
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+}
+enum MemberRole {
+  OWNER
+  ADMIN
+  AGENT
+  VIEWER
+}
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+enum PlanKey {
+  FREE
+  PRO
+  BUSINESS
+}
+enum SubscriptionStatus {
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+  PAUSED
+}
+enum DocumentSourceType {
+  FILE
+  URL
+  TEXT
+}
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+enum ConversationStatus {
+  BOT_ACTIVE
+  NEEDS_HUMAN
+  HUMAN_ACTIVE
+  CLOSED
+}
+enum MessageRole {
+  USER
+  ASSISTANT
+  AGENT
+  SYSTEM
+  TOOL
+}
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+enum TicketStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+enum ToolCallStatus {
+  PENDING_CONFIRMATION
+  SUCCEEDED
+  FAILED
+  REJECTED
+}
+enum JobType {
+  INGEST_DOCUMENT
+  SUMMARIZE_CONVERSATION
+  DETECT_KNOWLEDGE_GAPS
+  SEND_NOTIFICATION
+  WEEKLY_DIGEST
+  PURGE_ORGANIZATION
+}
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  IGNORED
+}
+enum UsageMetric {
+  MESSAGES
+  TOKENS_IN
+  TOKENS_OUT
+  DOCUMENTS
+  BOTS
+  SEATS
+}
