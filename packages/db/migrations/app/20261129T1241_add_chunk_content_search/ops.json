@@ -1,0 +1,70 @@
+[
+  {
+    "id": "index.Chunk.chunk_content_search_f63d398e",
+    "label": "Create index \"chunk_content_search_f63d398e\" on \"Chunk\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "chunk_content_search_f63d398e",
+        "table": "Chunk"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"chunk_content_search_f63d398e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"chunk_content_search_f63d398e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"chunk_content_search_f63d398e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"chunk_content_search_f63d398e\"",
+        "sql": "CREATE INDEX \"chunk_content_search_f63d398e\" ON \"public\".\"Chunk\" USING \"gin\" (to_tsvector('simple', \"content\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"chunk_content_search_f63d398e\" exists on \"Chunk\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"chunk_content_search_f63d398e\"",
+          "i",
+          "I",
+          "\"public\".\"Chunk\"",
+          "gin"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Chunk.Chunk_embedding_hnsw_idx",
+    "label": "Create HNSW cosine index on \"Chunk\".\"embedding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create HNSW cosine index on \"Chunk\".\"embedding\"",
+        "sql": "CREATE INDEX IF NOT EXISTS \"Chunk_embedding_hnsw_idx\" ON \"public\".\"Chunk\" USING hnsw (\"embedding\" vector_cosine_ops)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify the HNSW cosine index exists on \"Chunk\".\"embedding\"",
+        "sql": "SELECT EXISTS (\n              SELECT 1\n              FROM pg_catalog.pg_index AS i\n              JOIN pg_catalog.pg_class AS index_class ON index_class.oid = i.indexrelid\n              JOIN pg_catalog.pg_namespace AS index_namespace ON index_namespace.oid = index_class.relnamespace\n              JOIN pg_catalog.pg_class AS table_class ON table_class.oid = i.indrelid\n              JOIN pg_catalog.pg_namespace AS table_namespace ON table_namespace.oid = table_class.relnamespace\n              JOIN pg_catalog.pg_am AS access_method ON access_method.oid = index_class.relam\n              JOIN LATERAL unnest(i.indclass::oid[]) WITH ORDINALITY\n                AS index_opclass(opclass_oid, position)\n                ON index_opclass.position = 1\n              JOIN pg_catalog.pg_opclass AS operator_class\n                ON operator_class.oid = index_opclass.opclass_oid\n              JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY\n                AS index_key(attnum, position)\n                ON index_key.position = 1\n              JOIN pg_catalog.pg_attribute AS indexed_column\n                ON indexed_column.attrelid = i.indrelid\n                AND indexed_column.attnum = index_key.attnum\n              WHERE index_namespace.nspname = 'public'\n                AND index_class.relname = 'Chunk_embedding_hnsw_idx'\n                AND table_namespace.nspname = 'public'\n                AND table_class.relname = 'Chunk'\n                AND access_method.amname = 'hnsw'\n                AND operator_class.opcname = 'vector_cosine_ops'\n                AND indexed_column.attname = 'embedding'\n                AND i.indnkeyatts = 1\n                AND i.indisvalid\n                AND i.indisready\n                AND i.indpred IS NULL\n            ) AS result"
+      }
+    ]
+  }
+]

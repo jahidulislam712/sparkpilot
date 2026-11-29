@@ -31,6 +31,12 @@ pnpm-debug.log*
 # TypeScript
 *.tsbuildinfo
 
+# Local agent tool skill directories
+**/.agents/
+**/.claude/
+**/.cursor/
+**/.devin/
+
 # Test artifacts
 playwright-report/
 test-results/

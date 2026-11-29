@@ -17,6 +17,14 @@ export default defineConfig([
       "coverage/**",
       "playwright-report/**",
       "test-results/**",
+      "**/.agents/**",
+      "**/.claude/**",
+      "**/.cursor/**",
+      "**/.devin/**",
+
+      // prisma generated files
+      "**/db/prisma/contract.d.ts",
+      "**/db/migrations/snapshots/**",
     ],
   },
   {

@@ -87,7 +87,7 @@ Goal: empty workspace every later chunk plugs into.
 **Done:** workflow runs green with a dry-run target.
 
 ### P1-06 First free deployment
-- [ ] Create Neon, Render, Vercel projects; set env vars; deploy the skeleton; record URLs in README
+- [x] Create Neon, Render, Vercel projects; set env vars; deploy the skeleton; record URLs in README
 **Done:** merging to `main` updates the live skeleton automatically.
 
 ---
@@ -95,16 +95,17 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 2: Database (Prisma ORM 8)
 
 ### P2-01 Install and configure Prisma 8
-- [ ] In `packages/db`: `@prisma/orm-postgres`, `pg`, `dotenv`; dev `prisma`, `tsx`, `typescript`, `@types/pg`; `prisma.config.ts` (contract path, `DATABASE_URL`); scripts `db:emit`, `db:plan`, `db:migrate`
-- [ ] Read https://www.prisma.io/docs/llms.txt and note the exact current commands in `docs/adr/001-prisma-8.md`
+- [x] In `packages/db`: `@prisma/orm-postgres`, `pg`, `dotenv`; dev `prisma`, `tsx`, `typescript`, `@types/pg`; `prisma.config.ts` (contract path, `DATABASE_URL`); scripts `db:emit`, `db:plan`, `db:migrate`
+- [x] Read https://www.prisma.io/docs/llms.txt and note the exact current commands in `docs/adr/001-prisma-8.md`
 **Done:** `pnpm db:emit` runs on a one-model contract.
 
 ### P2-02 Contract and baseline migration
-- [ ] Copy `contract.prisma` into `packages/db/prisma/`; `db:emit`; `db init` on a fresh dev database, then commit `migrations/`
+- [x] Copy `contract.prisma` into `packages/db/prisma/`; `db:emit`; `db init` on a fresh dev database, then commit `migrations/`
 **Done:** tables exist; `prisma migration status` is up to date.
 
 ### P2-03 Hand-authored migration extras
-- [ ] Use `prisma migration new` to add: HNSW index on `Chunk.embedding` (cosine), GIN index on `to_tsvector('simple', content)`, partial unique index "one live Subscription per org", composite FKs for optional `Ticket/Lead.conversationId`
+- [x] Add an HNSW index on `Chunk.embedding` with cosine operator class
+- [ ] Use `prisma migration new` to add: GIN index on `to_tsvector('simple', content)`, partial unique index "one live Subscription per org", composite FKs for optional `Ticket/Lead.conversationId`
 **Test:** inserting two live subscriptions for one org fails. **Done:** migration applies cleanly from empty.
 
 ### P2-04 DB client and repository base

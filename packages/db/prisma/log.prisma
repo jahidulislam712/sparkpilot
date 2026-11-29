@@ -1,0 +1,46 @@
+// use prisma-8
+
+
+// ---------- Ops ----------
+// action stays String ("bot.deleted", "member.role_changed", ...): open set, namespaced.
+model AuditLog {
+  id             String    @id @onCreate(cuid(2))
+  organizationId String?   // null for platform-level actions
+  actorId        String?
+  actorType      String    @default("user") // user | platform_admin | system
+  action         String
+  targetType     String?
+  targetId       String?
+  metadata       Json?
+  ip             String?
+  createdAt      DateTime  @default(now())
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([action, createdAt])
+}
+
+// Durable, tenant-visible record of background work (queue itself lives in pg-boss).
+model ProcessingJob {
+  id             String    @id @onCreate(cuid(2))
+  organizationId String?
+  type           JobType
+  status         JobStatus @default(QUEUED)
+  queueJobId     String?
+  entityType     String?
+  entityId       String?
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  error          String?
+  payload        Json?
+  result         Json?
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @onCreate(now()) @onUpdate(now())
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, type, status])
+  @@index([entityType, entityId])
+}

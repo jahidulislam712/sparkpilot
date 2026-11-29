@@ -1,0 +1,72 @@
+// use prisma-8
+
+// ---------- Billing ----------
+// An org can have MANY subscription rows over time (history), but at most ONE "live" one:
+// SQL migration adds a partial unique index on (organizationId) WHERE status IN
+// ('INCOMPLETE','TRIALING','ACTIVE','PAST_DUE','UNPAID','PAUSED').
+model Subscription {
+  id                   String             @id @onCreate(cuid(2))
+  organizationId       String
+  stripeSubscriptionId String             @unique
+  stripePriceId        String
+  plan                 PlanKey
+  status               SubscriptionStatus
+  cancelAtPeriodEnd    Boolean            @default(false)
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  trialEnd             DateTime?
+  canceledAt           DateTime?
+  endedAt              DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @onCreate(now()) @onUpdate(now())
+  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events               SubscriptionEvent[]
+
+  @@index([organizationId, status])
+}
+
+// Append-only history: every plan/status change is recorded (powers "billing history" UI + admin view).
+model SubscriptionEvent {
+  id              String              @id @onCreate(cuid(2))
+  subscriptionId  String
+  organizationId  String
+  fromPlan        PlanKey?
+  toPlan          PlanKey
+  fromStatus      SubscriptionStatus?
+  toStatus        SubscriptionStatus
+  stripeEventId   String?             @unique
+  occurredAt      DateTime
+  createdAt       DateTime            @default(now())
+  subscription    Subscription        @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, occurredAt])
+}
+
+// type stays String on purpose: Stripe's event types are an open, growing set.
+model WebhookEvent {
+  id          String             @id // Stripe event id = idempotency key
+  type        String
+  status      WebhookEventStatus @default(RECEIVED)
+  attempts    Int                @default(0)
+  error       String?
+  payload     Json?
+  receivedAt  DateTime           @default(now())
+  processedAt DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @onCreate(now()) @onUpdate(now())
+
+  @@index([status, receivedAt])
+}
+
+model UsageRecord {
+  id             String       @id @onCreate(cuid(2))
+  organizationId String
+  metric         UsageMetric
+  periodStart    DateTime     // first day of billing month (UTC)
+  count          BigInt       @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @onCreate(now()) @onUpdate(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, metric, periodStart])
+}
