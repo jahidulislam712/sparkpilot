@@ -70,5 +70,6 @@ model Chunk {
 
   @@index([organizationId, botId])
   @@index([documentId, position])
+  @@fullTextIndex([content], name: "chunk_content_search", language: "simple")
   // SQL migration adds: HNSW index on embedding (vector_cosine_ops) + GIN index on to_tsvector(content)
 }

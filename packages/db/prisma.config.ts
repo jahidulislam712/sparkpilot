@@ -1,3 +1,4 @@
+import pgvector from "@prisma/orm-extension-pgvector/control";
 import dotenv from "dotenv";
 import { definePrismaConfig } from "@prisma/cli-engine";
 import { defineConfig as ormConfig } from "@prisma/orm-postgres/config";
@@ -13,6 +14,7 @@ dotenv.config({
 export default definePrismaConfig({
   orm: ormConfig({
     contract: "./prisma/*.prisma",
+    extensions: [pgvector],
     db: {
       connection: process.env["DATABASE_URL"]!,
     },

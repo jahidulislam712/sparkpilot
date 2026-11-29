@@ -4361,6 +4361,17 @@
                   "name": "Chunk_organizationId_botId_idx_547201f5",
                   "prefix": "Chunk_organizationId_botId_idx",
                   "unique": false
+                },
+                {
+                  "columns": ["content"],
+                  "name": "chunk_content_search_f63d398e",
+                  "options": {
+                    "language": "simple",
+                    "weightGroups": [["content"]]
+                  },
+                  "prefix": "chunk_content_search",
+                  "type": "fullText",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -6886,7 +6897,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fe36fac7a321562a2a1736bdda076a081f81b40436e646e781b1c11034486c86"
+    "storageHash": "a7345a1d8be2ccd3dec7e90fc5995f86a453a706b96fe06d6d7c51c30ff1b99f"
   },
   "execution": {
     "executionHash": "52b63feb890fb08f7e30cb5f74fd4aab26cb6e501d50914fb8766c4e12d14309",
@@ -7526,6 +7537,7 @@
       "lateral": true,
       "limit": true,
       "orderBy": true,
+      "pgvector.cosine": true,
       "returning": true
     },
     "sql": {
@@ -7548,7 +7560,20 @@
       "scalarList": true
     }
   },
-  "extensions": {},
+  "extensions": {
+    "pgvector": {
+      "capabilities": {
+        "postgres": {
+          "pgvector.cosine": true
+        }
+      },
+      "familyId": "sql",
+      "id": "pgvector",
+      "kind": "extension",
+      "targetId": "postgres",
+      "version": "0.0.1"
+    }
+  },
   "meta": {},
   "_generated": {
     "warning": "⚠️  GENERATED FILE - DO NOT EDIT",

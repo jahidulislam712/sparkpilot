@@ -17,6 +17,9 @@
     "typecheck": "turbo run typecheck",
     "db:emit": "pnpm --filter @sparkpilot/db db:emit",
     "db:init": "pnpm --filter @sparkpilot/db db:init",
+    "db:migrate": "pnpm --filter @sparkpilot/db db:migrate",
+    "db:migrate:show": "pnpm --filter @sparkpilot/db db:migrate:show",
+    "db:migrate:check": "pnpm --filter @sparkpilot/db db:migrate:check",
     "db:status": "pnpm --filter @sparkpilot/db db:status"
   },
   "devDependencies": {

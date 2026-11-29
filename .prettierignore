@@ -4,6 +4,11 @@ node_modules/
 dist/
 .next/
 coverage/
+packages/db/migrations/
+**/.agents/
+**/.claude/
+**/.cursor/
+**/.devin/
 playwright-report/
 test-results/
 pnpm-lock.yaml
