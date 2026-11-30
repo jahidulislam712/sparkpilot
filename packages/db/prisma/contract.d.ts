@@ -23,7 +23,7 @@ import type {
 } from "@prisma/orm-postgres/contract-types";
 
 export type StorageHash =
-  StorageHashBase<"a7345a1d8be2ccd3dec7e90fc5995f86a453a706b96fe06d6d7c51c30ff1b99f">;
+  StorageHashBase<"1dffe67b65399b877e1f34a047e62f0afa3b8c3f4f0452569e268f8916a0396c">;
 export type ExecutionHash =
   ExecutionHashBase<"52b63feb890fb08f7e30cb5f74fd4aab26cb6e501d50914fb8766c4e12d14309">;
 export type ProfileHash =
@@ -756,9 +756,11 @@ export namespace Models {
     visitorName: FieldOutputTypes["public"]["Conversation"]["visitorName"];
     assignedTo: public_User | null;
     bot: public_Bot;
+    leads: public_Lead[];
     messages: public_Message[];
+    tickets: public_Ticket[];
     toolCalls: public_ToolCall[];
-    readonly [RelationKeys]?: "assignedTo" | "bot" | "messages" | "toolCalls";
+    readonly [RelationKeys]?: "assignedTo" | "bot" | "leads" | "messages" | "tickets" | "toolCalls";
   };
   export type public_Document = {
     botId: FieldOutputTypes["public"]["Document"]["botId"];
@@ -821,8 +823,9 @@ export namespace Models {
     name: FieldOutputTypes["public"]["Lead"]["name"];
     organizationId: FieldOutputTypes["public"]["Lead"]["organizationId"];
     updatedAt: FieldOutputTypes["public"]["Lead"]["updatedAt"];
+    conversation: public_Conversation | null;
     organization: public_Organization;
-    readonly [RelationKeys]?: "organization";
+    readonly [RelationKeys]?: "conversation" | "organization";
   };
   export type public_Membership = {
     createdAt: FieldOutputTypes["public"]["Membership"]["createdAt"];
@@ -975,8 +978,9 @@ export namespace Models {
     summary: FieldOutputTypes["public"]["Ticket"]["summary"];
     updatedAt: FieldOutputTypes["public"]["Ticket"]["updatedAt"];
     assignedTo: public_User | null;
+    conversation: public_Conversation | null;
     organization: public_Organization;
-    readonly [RelationKeys]?: "assignedTo" | "organization";
+    readonly [RelationKeys]?: "assignedTo" | "conversation" | "organization";
   };
   export type public_ToolCall = {
     conversationId: FieldOutputTypes["public"]["ToolCall"]["conversationId"];
@@ -2077,6 +2081,12 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
+                  readonly name: "Lead_conversationId_organizationId_idx_61cb93d6";
+                  readonly prefix: "Lead_conversationId_organizationId_idx";
+                  readonly columns: readonly ["conversationId", "organizationId"];
+                  readonly unique: false;
+                },
+                {
                   readonly name: "Lead_organizationId_createdAt_idx_c52d1cc3";
                   readonly prefix: "Lead_organizationId_createdAt_idx";
                   readonly columns: readonly ["organizationId", "createdAt"];
@@ -2100,6 +2110,18 @@ type ContractBase = Omit<
                     readonly namespaceId: "public" & NamespaceId;
                     readonly tableName: "Organization";
                     readonly columns: readonly ["id"];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: "public" & NamespaceId;
+                    readonly tableName: "Lead";
+                    readonly columns: readonly ["conversationId", "organizationId"];
+                  };
+                  readonly target: {
+                    readonly namespaceId: "public" & NamespaceId;
+                    readonly tableName: "Conversation";
+                    readonly columns: readonly ["id", "organizationId"];
                   };
                 },
               ];
@@ -3058,6 +3080,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: "Ticket_conversationId_organizationId_idx_61cb93d6";
+                  readonly prefix: "Ticket_conversationId_organizationId_idx";
+                  readonly columns: readonly ["conversationId", "organizationId"];
+                  readonly unique: false;
+                },
+                {
                   readonly name: "Ticket_organizationId_idx_2e17ef41";
                   readonly prefix: "Ticket_organizationId_idx";
                   readonly columns: readonly ["organizationId"];
@@ -3093,6 +3121,18 @@ type ContractBase = Omit<
                     readonly namespaceId: "public" & NamespaceId;
                     readonly tableName: "User";
                     readonly columns: readonly ["id"];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: "public" & NamespaceId;
+                    readonly tableName: "Ticket";
+                    readonly columns: readonly ["conversationId", "organizationId"];
+                  };
+                  readonly target: {
+                    readonly namespaceId: "public" & NamespaceId;
+                    readonly tableName: "Conversation";
+                    readonly columns: readonly ["id", "organizationId"];
                   };
                 },
               ];
@@ -4049,10 +4089,29 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ["id", "organizationId"];
                 };
               };
+              readonly leads: {
+                readonly to: { readonly namespace: "public" & NamespaceId; readonly model: "Lead" };
+                readonly cardinality: "1:N";
+                readonly on: {
+                  readonly localFields: readonly ["id", "organizationId"];
+                  readonly targetFields: readonly ["conversationId", "organizationId"];
+                };
+              };
               readonly messages: {
                 readonly to: {
                   readonly namespace: "public" & NamespaceId;
                   readonly model: "Message";
+                };
+                readonly cardinality: "1:N";
+                readonly on: {
+                  readonly localFields: readonly ["id", "organizationId"];
+                  readonly targetFields: readonly ["conversationId", "organizationId"];
+                };
+              };
+              readonly tickets: {
+                readonly to: {
+                  readonly namespace: "public" & NamespaceId;
+                  readonly model: "Ticket";
                 };
                 readonly cardinality: "1:N";
                 readonly on: {
@@ -4471,6 +4530,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly conversation: {
+                readonly to: {
+                  readonly namespace: "public" & NamespaceId;
+                  readonly model: "Conversation";
+                };
+                readonly cardinality: "N:1";
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ["conversationId", "organizationId"];
+                  readonly targetFields: readonly ["id", "organizationId"];
+                };
+              };
               readonly organization: {
                 readonly to: {
                   readonly namespace: "public" & NamespaceId;
@@ -5404,6 +5475,18 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ["assignedToId"];
                   readonly targetFields: readonly ["id"];
+                };
+              };
+              readonly conversation: {
+                readonly to: {
+                  readonly namespace: "public" & NamespaceId;
+                  readonly model: "Conversation";
+                };
+                readonly cardinality: "N:1";
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ["conversationId", "organizationId"];
+                  readonly targetFields: readonly ["id", "organizationId"];
                 };
               };
               readonly organization: {

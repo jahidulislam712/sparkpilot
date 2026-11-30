@@ -1162,6 +1162,17 @@
                   "namespace": "public"
                 }
               },
+              "leads": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id", "organizationId"],
+                  "targetFields": ["conversationId", "organizationId"]
+                },
+                "to": {
+                  "model": "Lead",
+                  "namespace": "public"
+                }
+              },
               "messages": {
                 "cardinality": "1:N",
                 "on": {
@@ -1170,6 +1181,17 @@
                 },
                 "to": {
                   "model": "Message",
+                  "namespace": "public"
+                }
+              },
+              "tickets": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id", "organizationId"],
+                  "targetFields": ["conversationId", "organizationId"]
+                },
+                "to": {
+                  "model": "Ticket",
                   "namespace": "public"
                 }
               },
@@ -1857,6 +1879,18 @@
               }
             },
             "relations": {
+              "conversation": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["conversationId", "organizationId"],
+                  "targetFields": ["id", "organizationId"]
+                },
+                "to": {
+                  "model": "Conversation",
+                  "namespace": "public"
+                }
+              },
               "organization": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -3337,6 +3371,18 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "conversation": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["conversationId", "organizationId"],
+                  "targetFields": ["id", "organizationId"]
+                },
+                "to": {
+                  "model": "Conversation",
                   "namespace": "public"
                 }
               },
@@ -5131,9 +5177,30 @@
                     "namespaceId": "public",
                     "tableName": "Organization"
                   }
+                },
+                {
+                  "index": {
+                    "name": "Lead_conversationId_organizationId_idx_61cb93d6"
+                  },
+                  "source": {
+                    "columns": ["conversationId", "organizationId"],
+                    "namespaceId": "public",
+                    "tableName": "Lead"
+                  },
+                  "target": {
+                    "columns": ["id", "organizationId"],
+                    "namespaceId": "public",
+                    "tableName": "Conversation"
+                  }
                 }
               ],
               "indexes": [
+                {
+                  "columns": ["conversationId", "organizationId"],
+                  "name": "Lead_conversationId_organizationId_idx_61cb93d6",
+                  "prefix": "Lead_conversationId_organizationId_idx",
+                  "unique": false
+                },
                 {
                   "columns": ["organizationId", "createdAt"],
                   "name": "Lead_organizationId_createdAt_idx_c52d1cc3",
@@ -6345,6 +6412,21 @@
                     "namespaceId": "public",
                     "tableName": "User"
                   }
+                },
+                {
+                  "index": {
+                    "name": "Ticket_conversationId_organizationId_idx_61cb93d6"
+                  },
+                  "source": {
+                    "columns": ["conversationId", "organizationId"],
+                    "namespaceId": "public",
+                    "tableName": "Ticket"
+                  },
+                  "target": {
+                    "columns": ["id", "organizationId"],
+                    "namespaceId": "public",
+                    "tableName": "Conversation"
+                  }
                 }
               ],
               "indexes": [
@@ -6352,6 +6434,12 @@
                   "columns": ["assignedToId"],
                   "name": "Ticket_assignedToId_idx_45a131c2",
                   "prefix": "Ticket_assignedToId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": ["conversationId", "organizationId"],
+                  "name": "Ticket_conversationId_organizationId_idx_61cb93d6",
+                  "prefix": "Ticket_conversationId_organizationId_idx",
                   "unique": false
                 },
                 {
@@ -6897,7 +6985,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a7345a1d8be2ccd3dec7e90fc5995f86a453a706b96fe06d6d7c51c30ff1b99f"
+    "storageHash": "1dffe67b65399b877e1f34a047e62f0afa3b8c3f4f0452569e268f8916a0396c"
   },
   "execution": {
     "executionHash": "52b63feb890fb08f7e30cb5f74fd4aab26cb6e501d50914fb8766c4e12d14309",

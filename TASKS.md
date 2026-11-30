@@ -105,7 +105,7 @@ Goal: empty workspace every later chunk plugs into.
 
 ### P2-03 Hand-authored migration extras
 - [x] Add an HNSW index on `Chunk.embedding` with cosine operator class
-- [ ] Use `prisma migration new` to add: GIN index on `to_tsvector('simple', content)`, partial unique index "one live Subscription per org", composite FKs for optional `Ticket/Lead.conversationId`
+- [x] Use `prisma migration new` to add: GIN index on `to_tsvector('simple', content)`, partial unique index "one live Subscription per org", composite FKs for optional `Ticket/Lead.conversationId`
 **Test:** inserting two live subscriptions for one org fails. **Done:** migration applies cleanly from empty.
 
 ### P2-04 DB client and repository base
