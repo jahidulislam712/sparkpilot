@@ -1,39 +1,46 @@
 # Dependency versions
 
-| Package | Resolved version | Added for |
-|---|---:|---|
-| Node.js | 24.15.0 | Supported runtime |
-| pnpm | 12.6.0 | Workspace package manager |
-| turbo | 2.11.13 | Monorepo task runner |
-| TypeScript | 6.0.3 | Shared strict compiler configuration |
-| ESLint | 10.15.0 | Flat-config lint runner |
-| @eslint/js | 10.0.1 | Recommended JavaScript rules |
-| typescript-eslint | 8.74.0 | Recommended TypeScript rules |
-| Prettier | 3.10.1 | Shared formatting |
-| eslint-config-prettier | 10.1.8 | Prevent formatting conflicts |
-| Husky | 9.1.7 | Git hook lifecycle |
-| lint-staged | 17.6.2 | Run checks on staged files |
-| @commitlint/cli | 21.2.4 | Validate Conventional Commit messages |
-| @commitlint/config-conventional | 21.2.4 | Conventional Commit rules |
-| Zod | 4.6.7 | Typed environment validation |
-| dotenv | 18.0.10 | Local `.env` loading |
-| Vitest | 5.1.2 | Environment unit tests |
-| @types/node | 26.6.10 | Node.js type definitions |
-| pgvector PostgreSQL | 0.8.2-pg18 | Local pgvector database image |
-| Mailpit | v1.34.0 | Local SMTP and web inbox |
-| Express | 5.3.0 | Minimal API server |
-| Supertest | 7.3.2 | Health endpoint integration test |
-| tsx | 4.23.15 | TypeScript development runner |
-| @types/express | 5.0.6 | Express TypeScript definitions |
-| Next.js | 16.4.6 | Minimal App Router web application |
-| React | 19.3.1 | Next.js UI runtime |
-| Tailwind CSS | 4.3.5 | Web styling |
-| @tailwindcss/postcss | 4.3.5 | Tailwind PostCSS integration |
-| @types/react | 19.3.3 | React TypeScript definitions |
-| GitHub Actions checkout | 7.0.1 | Repository checkout |
-| pnpm action setup | 6.1.1 | pnpm installation and caching |
-| setup-node | 7.1.0 | Node.js installation and pnpm cache |
-| Docker setup-buildx | 4.4.1 | Docker Buildx setup |
-| Docker build-push | 7.4.0 | Docker image build validation |
-| docker/login-action | 4.8.0 | GHCR authentication |
-| Trivy action | 0.36.0 | Container vulnerability scanning |
+| Package                         | Resolved version | Added for                                |
+| ------------------------------- | ---------------: | ---------------------------------------- |
+| Node.js                         |          24.15.0 | Supported runtime                        |
+| pnpm                            |           12.6.0 | Workspace package manager                |
+| turbo                           |          2.11.13 | Monorepo task runner                     |
+| TypeScript                      |            6.0.3 | Shared strict compiler configuration     |
+| ESLint                          |          10.15.0 | Flat-config lint runner                  |
+| @eslint/js                      |           10.0.1 | Recommended JavaScript rules             |
+| typescript-eslint               |           8.74.0 | Recommended TypeScript rules             |
+| Prettier                        |           3.10.1 | Shared formatting                        |
+| eslint-config-prettier          |           10.1.8 | Prevent formatting conflicts             |
+| Husky                           |            9.1.7 | Git hook lifecycle                       |
+| lint-staged                     |           17.6.2 | Run checks on staged files               |
+| @commitlint/cli                 |           21.2.4 | Validate Conventional Commit messages    |
+| @commitlint/config-conventional |           21.2.4 | Conventional Commit rules                |
+| Zod                             |            4.6.7 | Typed environment validation             |
+| dotenv                          |          18.0.10 | Local `.env` loading                     |
+| Vitest                          |            5.1.2 | Environment unit tests                   |
+| @types/node                     |          26.6.10 | Node.js type definitions                 |
+| pgvector PostgreSQL             |       0.8.2-pg18 | Local pgvector database image            |
+| Mailpit                         |          v1.34.0 | Local SMTP and web inbox                 |
+| Express                         |            5.3.0 | Minimal API server                       |
+| Supertest                       |            7.3.2 | Health endpoint integration test         |
+| tsx                             |          4.23.15 | TypeScript development runner            |
+| @types/express                  |            5.0.6 | Express TypeScript definitions           |
+| Pino                            |           10.4.0 | Structured application and HTTP logging  |
+| pino-http                       |           11.0.0 | HTTP request/response logging            |
+| Helmet                          |            8.3.0 | Secure HTTP response headers             |
+| cors                            |            2.8.6 | Cross-origin request allowlist           |
+| cookie-parser                   |            1.4.7 | HTTP cookie parsing                      |
+| @types/cors                     |           2.8.19 | TypeScript definitions for cors          |
+| @types/cookie-parser            |           1.4.10 | TypeScript definitions for cookie-parser |
+| Next.js                         |           16.4.6 | Minimal App Router web application       |
+| React                           |           19.3.1 | Next.js UI runtime                       |
+| Tailwind CSS                    |            4.3.5 | Web styling                              |
+| @tailwindcss/postcss            |            4.3.5 | Tailwind PostCSS integration             |
+| @types/react                    |           19.3.3 | React TypeScript definitions             |
+| GitHub Actions checkout         |            7.0.1 | Repository checkout                      |
+| pnpm action setup               |            6.1.1 | pnpm installation and caching            |
+| setup-node                      |            7.1.0 | Node.js installation and pnpm cache      |
+| Docker setup-buildx             |            4.4.1 | Docker Buildx setup                      |
+| Docker build-push               |            7.4.0 | Docker image build validation            |
+| docker/login-action             |            4.8.0 | GHCR authentication                      |
+| Trivy action                    |           0.36.0 | Container vulnerability scanning         |

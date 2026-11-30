@@ -45,3 +45,8 @@
 - Added SHA-tagged GHCR publishing, Trivy scans, deploy-hook delivery, and API smoke testing.
 - Upgraded Alpine packages during API and web runtime image builds.
 - Added production environment secrets and a dry-run deployment fallback.
+
+## P3-01: API middleware chain
+
+- Split API startup configuration from app construction and added HTTP shutdown handling.
+- Added request IDs, Pino HTTP logging, Helmet, CORS allowlisting, JSON limits, and cookie parsing.
