@@ -1,6 +1,10 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { AppError } from "../src/errors/AppError";
 import { createApp } from "../src/app";
+import { validate } from "../src/middleware/validate";
 
 describe("GET /health/live", () => {
   it("returns a healthy status", async () => {
@@ -46,9 +50,10 @@ describe("GET /health/live", () => {
   });
 
   it("parses cookies", async () => {
-    const app = createApp();
-    app.get("/test/cookies", (request, response) => {
-      response.status(200).json({ cookie: request.cookies.session });
+    const app = createApp({}, (configuredApp) => {
+      configuredApp.get("/test/cookies", (request, response) => {
+        response.status(200).json({ cookie: request.cookies.session });
+      });
     });
 
     const response = await request(app).get("/test/cookies").set("Cookie", "session=test-value");
@@ -58,9 +63,10 @@ describe("GET /health/live", () => {
   });
 
   it("limits JSON request bodies", async () => {
-    const app = createApp();
-    app.post("/test/json", (_request, response) => {
-      response.status(204).end();
+    const app = createApp({}, (configuredApp) => {
+      configuredApp.post("/test/json", (_request, response) => {
+        response.status(204).end();
+      });
     });
 
     const response = await request(app)
@@ -69,5 +75,82 @@ describe("GET /health/live", () => {
       .send({ data: "x".repeat(1024 * 1024) });
 
     expect(response.status).toBe(413);
+  });
+});
+
+describe("P3-02 errors and validation", () => {
+  it("returns field errors for invalid request bodies", async () => {
+    const app = createApp({}, (configuredApp) => {
+      configuredApp.post(
+        "/test/validation",
+        validate({
+          body: z.object({
+            email: z.email(),
+            age: z.number().int().positive(),
+          }),
+        }),
+        (request, response) => {
+          response.status(200).json(request.validated);
+        },
+      );
+    });
+
+    const response = await request(app)
+      .post("/test/validation")
+      .send({ email: "invalid", age: -1 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Request validation failed",
+        details: [
+          { field: "email", message: expect.any(String) },
+          { field: "age", message: expect.any(String) },
+        ],
+      },
+    });
+  });
+
+  it("returns a JSON 404 for unknown routes", async () => {
+    const response = await request(createApp()).get("/missing");
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("uses the consistent envelope for AppError", async () => {
+    const app = createApp({}, (configuredApp) => {
+      configuredApp.get("/test/app-error", (_request, _response, next) => {
+        next(new AppError(409, "CONFLICT", "Resource already exists", { resource: "bot" }));
+      });
+    });
+
+    const response = await request(app).get("/test/app-error");
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: "CONFLICT",
+        message: "Resource already exists",
+        details: { resource: "bot" },
+      },
+    });
+  });
+
+  it("returns INVALID_JSON for malformed JSON", async () => {
+    const app = createApp({}, (configuredApp) => {
+      configuredApp.post("/test/json", (_request, response) => {
+        response.status(204).end();
+      });
+    });
+
+    const response = await request(app)
+      .post("/test/json")
+      .set("Content-Type", "application/json")
+      .send('{"email":');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("INVALID_JSON");
   });
 });

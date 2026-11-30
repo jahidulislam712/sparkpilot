@@ -126,11 +126,11 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 3: API foundation
 
 ### P3-01 App/server split and middleware chain
-- [ ] `app.ts` (build) vs `main.ts` (listen); request-id, pino-http, helmet, CORS allowlist, JSON body limit, cookie-parser
+- [x] `app.ts` (build) vs `main.ts` (listen); request-id, pino-http, helmet, CORS allowlist, JSON body limit, cookie-parser
 **Done:** `pnpm --filter api dev` hot-reloads.
 
 ### P3-02 Errors and validation
-- [ ] `AppError`, central error middleware (no stack traces in production), `validate({body,query,params})` with Zod, consistent `{ error: { code, message, details } }`
+- [x] `AppError`, central error middleware (no stack traces in production), `validate({body,query,params})` with Zod, consistent `{ error: { code, message, details } }`
 **Test:** 400 with field errors; unknown route 404 JSON.
 
 ### P3-03 Health and readiness

@@ -50,3 +50,8 @@
 
 - Split API startup configuration from app construction and added HTTP shutdown handling.
 - Added request IDs, Pino HTTP logging, Helmet, CORS allowlisting, JSON limits, and cookie parsing.
+
+## P3-02: Errors and validation
+
+- Added typed AppError handling, JSON 404 responses, and Zod request validation.
+- Added consistent error envelopes and safe malformed JSON or payload limit responses.

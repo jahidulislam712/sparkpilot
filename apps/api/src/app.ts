@@ -8,6 +8,7 @@ import pino from "pino";
 import pinoHttp from "pino-http";
 
 import { env, type Env } from "@sparkpilot/config/env";
+import { errorHandler, notFound } from "./middleware/error.js";
 
 function parseCorsOrigins(value: string): Set<string> {
   return new Set(
@@ -31,7 +32,10 @@ function createRequestIdMiddleware(): RequestHandler {
   };
 }
 
-export function createApp(overrides: Partial<Env> = {}): Express {
+export function createApp(
+  overrides: Partial<Env> = {},
+  configure?: (app: Express) => void,
+): Express {
   const config = { ...env, ...overrides };
   const app = express();
   const logger = pino({
@@ -70,6 +74,11 @@ export function createApp(overrides: Partial<Env> = {}): Express {
   app.get("/health/live", (_request, response) => {
     response.status(200).json({ status: "ok" });
   });
+
+  configure?.(app);
+
+  app.use(notFound);
+  app.use(errorHandler);
 
   return app;
 }
