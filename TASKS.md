@@ -142,7 +142,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** 11th login attempt in a minute returns 429.
 
 ### P3-05 Pagination and filtering helper
-- [ ] Shared `paginationSchema` and `paginate()` (page/limit or cursor, sort, search) used by every list endpoint
+- [x] Shared `paginationSchema` and `paginate()` (page/limit or cursor, sort, search) used by every list endpoint
 **Done:** documented in `docs/api.md`.
 
 ---

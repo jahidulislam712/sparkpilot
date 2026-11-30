@@ -1,0 +1,7 @@
+{
+  "extends": "@sparkpilot/config/tsconfig",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"]
+}

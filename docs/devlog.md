@@ -65,3 +65,8 @@
 
 - Added configurable in-memory global and auth-route rate limits with standard limit headers.
 - Added coverage for global limits and the 11th auth request returning 429.
+
+## P3-05: Pagination and filtering
+
+- Added shared Zod pagination query validation and page/cursor response metadata helpers.
+- Documented safe sorting, search, cursor, and database query rules in `docs/api.md`.
