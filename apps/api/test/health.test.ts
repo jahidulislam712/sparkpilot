@@ -161,6 +161,48 @@ describe("P3-02 errors and validation", () => {
     });
   });
 
+  describe("P3-04 rate limiting", () => {
+    it("limits requests globally using configured limits", async () => {
+      const app = createApp({
+        RATE_LIMIT_POINTS: 2,
+        RATE_LIMIT_DURATION_SECONDS: 60,
+      });
+
+      await request(app).get("/health/live").expect(200);
+      await request(app).get("/health/live").expect(200);
+
+      const response = await request(app).get("/health/live");
+
+      expect(response.status).toBe(429);
+      expect(response.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+      expect(response.headers["retry-after"]).toBeDefined();
+    });
+
+    it("returns 429 on the 11th auth attempt within one minute", async () => {
+      const app = createApp(
+        {
+          AUTH_RATE_LIMIT_POINTS: 10,
+          AUTH_RATE_LIMIT_DURATION_SECONDS: 60,
+        },
+        (configuredApp) => {
+          configuredApp.post("/auth/login", (_request, response) => {
+            response.status(204).end();
+          });
+        },
+      );
+
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await request(app).post("/auth/login").expect(204);
+      }
+
+      const response = await request(app).post("/auth/login");
+
+      expect(response.status).toBe(429);
+      expect(response.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+      expect(response.headers["retry-after"]).toBeDefined();
+    });
+  });
+
   it("returns a JSON 404 for unknown routes", async () => {
     const response = await request(createApp()).get("/missing");
 

@@ -60,3 +60,8 @@
 
 - Added `/health/ready` database check through the database package.
 - Added tested 503 responses for missing or unreachable databases.
+
+## P3-04: Rate limiting
+
+- Added configurable in-memory global and auth-route rate limits with standard limit headers.
+- Added coverage for global limits and the 11th auth request returning 429.

@@ -8,6 +8,8 @@ describe("parseEnv", () => {
       API_PORT: "4000",
       LOG_LEVEL: "debug",
       POSTGRES_PORT: "15432",
+      RATE_LIMIT_POINTS: "75",
+      AUTH_RATE_LIMIT_POINTS: "10",
       LLM_PROVIDER: "fake",
       EMBEDDING_PROVIDER: "fake",
     });
@@ -16,6 +18,10 @@ describe("parseEnv", () => {
     expect(env.API_PORT).toBe(4000);
     expect(env.LOG_LEVEL).toBe("debug");
     expect(env.POSTGRES_PORT).toBe(15432);
+    expect(env.RATE_LIMIT_POINTS).toBe(75);
+    expect(env.RATE_LIMIT_DURATION_SECONDS).toBe(60);
+    expect(env.AUTH_RATE_LIMIT_POINTS).toBe(10);
+    expect(env.AUTH_RATE_LIMIT_DURATION_SECONDS).toBe(60);
   });
 
   it("rejects invalid environment values", () => {

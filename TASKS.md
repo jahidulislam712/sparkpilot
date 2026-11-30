@@ -138,7 +138,7 @@ Goal: empty workspace every later chunk plugs into.
 **Done:** returns 503 when the DB is down (tested).
 
 ### P3-04 Rate limiting
-- [ ] `rate-limiter-flexible` (memory store): global limiter + strict limiter preset for auth routes; limits from env
+- [x] `rate-limiter-flexible` (memory store): global limiter + strict limiter preset for auth routes; limits from env
 **Test:** 11th login attempt in a minute returns 429.
 
 ### P3-05 Pagination and filtering helper

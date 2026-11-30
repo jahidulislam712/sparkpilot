@@ -11,6 +11,7 @@ import { env, type Env } from "@sparkpilot/config/env";
 import { checkDatabase } from "@sparkpilot/db";
 import { errorHandler, notFound } from "./middleware/error.js";
 import { AppError } from "./errors/AppError.js";
+import { createRateLimitMiddleware } from "./middleware/rate-limit.js";
 
 function parseCorsOrigins(value: string): Set<string> {
   return new Set(
@@ -72,6 +73,14 @@ export function createApp(
       },
     } satisfies CorsOptions),
   );
+  app.use(createRateLimitMiddleware(config.RATE_LIMIT_POINTS, config.RATE_LIMIT_DURATION_SECONDS));
+  app.use(
+    "/auth",
+    createRateLimitMiddleware(
+      config.AUTH_RATE_LIMIT_POINTS,
+      config.AUTH_RATE_LIMIT_DURATION_SECONDS,
+    ),
+  );
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser(config.JWT_SECRET));
 
@@ -81,7 +90,6 @@ export function createApp(
 
   app.get("/health/ready", async (_request, response, next) => {
     const databaseUrl = config.DATABASE_URL ?? config.DIRECT_DATABASE_URL;
-    console.log(config.DATABASE_URL, "db url");
     if (!databaseUrl) {
       next(new AppError(503, "DATABASE_UNAVAILABLE", "Database is unavailable"));
       return;
