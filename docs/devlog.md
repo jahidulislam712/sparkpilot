@@ -45,3 +45,23 @@
 - Added SHA-tagged GHCR publishing, Trivy scans, deploy-hook delivery, and API smoke testing.
 - Upgraded Alpine packages during API and web runtime image builds.
 - Added production environment secrets and a dry-run deployment fallback.
+
+## P3-01: API middleware chain
+
+- Split API startup configuration from app construction and added HTTP shutdown handling.
+- Added request IDs, Pino HTTP logging, Helmet, CORS allowlisting, JSON limits, and cookie parsing.
+
+## P3-02: Errors and validation
+
+- Added typed AppError handling, JSON 404 responses, and Zod request validation.
+- Added consistent error envelopes and safe malformed JSON or payload limit responses.
+
+## P3-03: Health and readiness
+
+- Added `/health/ready` database check through the database package.
+- Added tested 503 responses for missing or unreachable databases.
+
+## P3-04: Rate limiting
+
+- Added configurable in-memory global and auth-route rate limits with standard limit headers.
+- Added coverage for global limits and the 11th auth request returning 429.

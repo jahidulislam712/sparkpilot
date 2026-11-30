@@ -6,17 +6,21 @@ RUN npm install --global pnpm@12.6.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/config/package.json packages/config/package.json
+COPY packages/db/package.json packages/db/package.json
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @sparkpilot/api...
 
 FROM dependencies AS build
 WORKDIR /app
 COPY packages/config packages/config
+COPY packages/db packages/db
 COPY apps/api apps/api
 RUN pnpm --filter @sparkpilot/api build && pnpm --filter @sparkpilot/api deploy --prod /app/deploy
 
 FROM node:24.15-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ENV API_HOST=0.0.0.0
+ENV API_PORT=3000
 RUN apk upgrade --no-cache \
   && addgroup -S sparkpilot \
   && adduser -S sparkpilot -G sparkpilot \

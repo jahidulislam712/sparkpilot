@@ -105,7 +105,7 @@ Goal: empty workspace every later chunk plugs into.
 
 ### P2-03 Hand-authored migration extras
 - [x] Add an HNSW index on `Chunk.embedding` with cosine operator class
-- [ ] Use `prisma migration new` to add: GIN index on `to_tsvector('simple', content)`, partial unique index "one live Subscription per org", composite FKs for optional `Ticket/Lead.conversationId`
+- [x] Use `prisma migration new` to add: GIN index on `to_tsvector('simple', content)`, partial unique index "one live Subscription per org", composite FKs for optional `Ticket/Lead.conversationId`
 **Test:** inserting two live subscriptions for one org fails. **Done:** migration applies cleanly from empty.
 
 ### P2-04 DB client and repository base
@@ -126,19 +126,19 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 3: API foundation
 
 ### P3-01 App/server split and middleware chain
-- [ ] `app.ts` (build) vs `main.ts` (listen); request-id, pino-http, helmet, CORS allowlist, JSON body limit, cookie-parser
+- [x] `app.ts` (build) vs `main.ts` (listen); request-id, pino-http, helmet, CORS allowlist, JSON body limit, cookie-parser
 **Done:** `pnpm --filter api dev` hot-reloads.
 
 ### P3-02 Errors and validation
-- [ ] `AppError`, central error middleware (no stack traces in production), `validate({body,query,params})` with Zod, consistent `{ error: { code, message, details } }`
+- [x] `AppError`, central error middleware (no stack traces in production), `validate({body,query,params})` with Zod, consistent `{ error: { code, message, details } }`
 **Test:** 400 with field errors; unknown route 404 JSON.
 
 ### P3-03 Health and readiness
-- [ ] `/health/ready` checking the database
+- [x] `/health/ready` checking the database
 **Done:** returns 503 when the DB is down (tested).
 
 ### P3-04 Rate limiting
-- [ ] `rate-limiter-flexible` (memory store): global limiter + strict limiter preset for auth routes; limits from env
+- [x] `rate-limiter-flexible` (memory store): global limiter + strict limiter preset for auth routes; limits from env
 **Test:** 11th login attempt in a minute returns 429.
 
 ### P3-05 Pagination and filtering helper
