@@ -208,6 +208,9 @@ importers:
       '@sparkpilot/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@sparkpilot/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7

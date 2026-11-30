@@ -1,6 +1,9 @@
 {
   "name": "@sparkpilot/db",
   "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "db:emit": "prisma contract emit",

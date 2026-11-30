@@ -8,7 +8,9 @@ import pino from "pino";
 import pinoHttp from "pino-http";
 
 import { env, type Env } from "@sparkpilot/config/env";
+import { checkDatabase } from "@sparkpilot/db";
 import { errorHandler, notFound } from "./middleware/error.js";
+import { AppError } from "./errors/AppError.js";
 
 function parseCorsOrigins(value: string): Set<string> {
   return new Set(
@@ -35,6 +37,7 @@ function createRequestIdMiddleware(): RequestHandler {
 export function createApp(
   overrides: Partial<Env> = {},
   configure?: (app: Express) => void,
+  databaseCheck: (url: string) => Promise<void> = checkDatabase,
 ): Express {
   const config = { ...env, ...overrides };
   const app = express();
@@ -46,6 +49,7 @@ export function createApp(
 
   app.disable("x-powered-by");
   app.use(createRequestIdMiddleware());
+  // logger
   app.use(
     pinoHttp({
       logger,
@@ -73,6 +77,22 @@ export function createApp(
 
   app.get("/health/live", (_request, response) => {
     response.status(200).json({ status: "ok" });
+  });
+
+  app.get("/health/ready", async (_request, response, next) => {
+    const databaseUrl = config.DATABASE_URL ?? config.DIRECT_DATABASE_URL;
+    console.log(config.DATABASE_URL, "db url");
+    if (!databaseUrl) {
+      next(new AppError(503, "DATABASE_UNAVAILABLE", "Database is unavailable"));
+      return;
+    }
+
+    try {
+      await databaseCheck(databaseUrl);
+      response.status(200).json({ status: "ok", database: "ready" });
+    } catch {
+      next(new AppError(503, "DATABASE_UNAVAILABLE", "Database is unavailable"));
+    }
   });
 
   configure?.(app);

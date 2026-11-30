@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { AppError } from "../src/errors/AppError";
@@ -12,6 +12,55 @@ describe("GET /health/live", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "ok" });
+  });
+
+  describe("GET /health/ready", () => {
+    it("returns 200 when the database is reachable", async () => {
+      const databaseCheck = vi.fn(async () => undefined);
+      const app = createApp(
+        { DATABASE_URL: "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot" },
+        undefined,
+        databaseCheck,
+      );
+
+      const response = await request(app).get("/health/ready");
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ status: "ok", database: "ready" });
+      expect(databaseCheck).toHaveBeenCalledWith(
+        "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
+      );
+    });
+
+    it("returns 503 when the database is unavailable", async () => {
+      const app = createApp(
+        { DATABASE_URL: "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot" },
+        undefined,
+        async () => {
+          throw new Error("connection refused");
+        },
+      );
+
+      const response = await request(app).get("/health/ready");
+
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({
+        error: {
+          code: "DATABASE_UNAVAILABLE",
+          message: "Database is unavailable",
+          details: null,
+        },
+      });
+    });
+
+    it("returns 503 when no database URL is configured", async () => {
+      const app = createApp({ DATABASE_URL: undefined, DIRECT_DATABASE_URL: undefined });
+
+      const response = await request(app).get("/health/ready");
+
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe("DATABASE_UNAVAILABLE");
+    });
   });
 
   it("adds security headers and a request id", async () => {

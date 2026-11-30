@@ -134,7 +134,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** 400 with field errors; unknown route 404 JSON.
 
 ### P3-03 Health and readiness
-- [ ] `/health/ready` checking the database
+- [x] `/health/ready` checking the database
 **Done:** returns 503 when the DB is down (tested).
 
 ### P3-04 Rate limiting

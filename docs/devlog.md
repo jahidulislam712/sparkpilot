@@ -55,3 +55,8 @@
 
 - Added typed AppError handling, JSON 404 responses, and Zod request validation.
 - Added consistent error envelopes and safe malformed JSON or payload limit responses.
+
+## P3-03: Health and readiness
+
+- Added `/health/ready` database check through the database package.
+- Added tested 503 responses for missing or unreachable databases.

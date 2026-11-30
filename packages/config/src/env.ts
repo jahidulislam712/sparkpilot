@@ -1,7 +1,10 @@
 import { config as loadDotenv } from "dotenv";
+import path from "node:path";
 import { z } from "zod";
 
-loadDotenv();
+loadDotenv({
+  path: path.resolve(process.cwd(), "../../.env"),
+});
 
 const optionalUrl = z.preprocess((value) => (value === "" ? undefined : value), z.url().optional());
 
