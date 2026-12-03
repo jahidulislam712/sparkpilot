@@ -17,7 +17,7 @@ COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN pnpm --filter @sparkpilot/db build \
   && pnpm --filter @sparkpilot/api build \
-  && pnpm --filter @sparkpilot/api deploy --prod /app/deploy
+  && pnpm --filter @sparkpilot/api deploy --prod --no-optional /app/deploy
 
 FROM node:24.15-alpine AS runtime
 WORKDIR /app

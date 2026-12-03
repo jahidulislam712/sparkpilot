@@ -78,3 +78,4 @@
 - Made `DATABASE_URL` required and tested duplicate-email conflicts and transaction rollback.
 - Updated auth and rate-limit tests to use service dependencies and `/api/v1` routes.
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
+- Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.
