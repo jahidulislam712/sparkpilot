@@ -13,6 +13,7 @@ FROM dependencies AS build
 WORKDIR /app
 COPY packages/config packages/config
 COPY packages/db packages/db
+COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN pnpm --filter @sparkpilot/db build \
   && pnpm --filter @sparkpilot/api build \

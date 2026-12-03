@@ -9,7 +9,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "prepare": "husky && git config core.hooksPath .husky/_",
+    "prepare": "if [ -e .git ] && command -v git >/dev/null 2>&1; then husky; fi",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
