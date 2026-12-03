@@ -150,7 +150,7 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 4: Authentication
 
 ### P4-01 Registration and organization bootstrap
-- [ ] `POST /auth/register`: Zod, normalized email, Argon2id, create User + Organization + OWNER membership in one transaction
+- [x] `POST /auth/register`: Zod, normalized email, Argon2id, create User + Organization + OWNER membership in one transaction
 **Test:** duplicate email; rollback on failure.
 
 ### P4-02 Email sender and verification

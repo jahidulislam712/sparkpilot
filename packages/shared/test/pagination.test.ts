@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paginate, paginationSchema } from "../src/index.js";
+import { paginate, paginationSchema, registerSchema } from "../src/index.js";
 
 describe("paginationSchema", () => {
   it("applies safe defaults and normalizes search", () => {
@@ -29,6 +29,44 @@ describe("paginationSchema", () => {
     expect(() => paginationSchema.parse({ limit: "101" })).toThrow();
     expect(() => paginationSchema.parse({ sort: "name;DROP TABLE users" })).toThrow();
     expect(() => paginationSchema.parse({ search: "x".repeat(201) })).toThrow();
+  });
+});
+
+describe("registerSchema", () => {
+  it("normalizes email and trims names", () => {
+    expect(
+      registerSchema.parse({
+        email: "  User@Example.com ",
+        name: " Ada ",
+        password: "correct horse battery",
+        organizationName: " Acme ",
+      }),
+    ).toEqual({
+      email: "user@example.com",
+      name: "Ada",
+      password: "correct horse battery",
+      organizationName: "Acme",
+    });
+  });
+
+  it("rejects short passwords and unexpected input fields", () => {
+    expect(() =>
+      registerSchema.parse({
+        email: "user@example.com",
+        name: "Ada",
+        password: "short",
+        organizationName: "Acme",
+      }),
+    ).toThrow();
+    expect(() =>
+      registerSchema.parse({
+        email: "user@example.com",
+        name: "Ada",
+        password: "correct horse battery",
+        organizationName: "Acme",
+        platformRole: "PLATFORM_ADMIN",
+      }),
+    ).toThrow();
   });
 });
 

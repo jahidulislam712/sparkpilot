@@ -35,12 +35,18 @@ A chunk is done only when `lint`, `typecheck`, `test` and `build` pass.
 7. **Webhooks:** verify signature, persist event id first (idempotent), tolerate out-of-order events.
 8. Prisma 8 generates ids client-side (`@onCreate(cuid(2))`): raw SQL inserts must supply ids.
 9. No `any`, no `console.log` (use pino), no unexplained new dependency (one-line reason in PR).
+10. Create infrastructure clients (DB, mailer, LLM) once at startup and inject them. Never create them inside request handlers.
+11. Each API module has routes, controller and service files. Controllers handle HTTP only, services hold the business rules, and database access lives in `packages/db` repositories.
+12. Errors: RFC 9457 `application/problem+json` with `code` and `requestId`. Success: single resources returned directly; lists as `{ data, meta }`. No `success` flag, no database rows returned directly. Use correct status codes (201, 204, 202).
 
 ## Testing rules
 Same PR as the code: unit tests for pure logic, integration tests (real Postgres via Testcontainers) for routes, a tenant-isolation test for every new tenant endpoint, Playwright only for golden paths.
 
 ## Git
-Branch `feat/<chunk-id>-<slug>` · Conventional Commits · PR title `P4-03: login with rotating refresh tokens` · PR body: acceptance criteria with ✅/❌ and how you tested.
+Do not create, switch, rename or delete branches. Work on the branch that is currently checked out.
+Do not commit, push, merge, rebase or open pull requests. Leave changes uncommitted for me to review.
+When finished, report: files changed, how you tested, acceptance criteria as ✅/❌, and a suggested
+Conventional Commit message.
 
 ## Definition of done (per chunk)
 Acceptance met · tests added and green · CI green · 2–3 lines in `docs/devlog.md` · no unrelated changes.

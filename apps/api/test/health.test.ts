@@ -1,10 +1,18 @@
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { createDatabaseClient } from "@sparkpilot/db";
 
 import { AppError } from "../src/errors/AppError";
 import { createApp } from "../src/app";
 import { validate } from "../src/middleware/validate";
+import type { AuthService } from "../src/modules/auth/auth.service";
+
+const database = createDatabaseClient(
+  "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
+);
+
+afterAll(() => database.close());
 
 describe("GET /health/live", () => {
   it("returns a healthy status", async () => {
@@ -17,29 +25,22 @@ describe("GET /health/live", () => {
   describe("GET /health/ready", () => {
     it("returns 200 when the database is reachable", async () => {
       const databaseCheck = vi.fn(async () => undefined);
-      const app = createApp(
-        { DATABASE_URL: "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot" },
-        undefined,
-        databaseCheck,
-      );
+      const app = createApp({}, undefined, { database, databaseCheck });
 
       const response = await request(app).get("/health/ready");
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ status: "ok", database: "ready" });
-      expect(databaseCheck).toHaveBeenCalledWith(
-        "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
-      );
+      expect(databaseCheck).toHaveBeenCalledWith(database);
     });
 
     it("returns 503 when the database is unavailable", async () => {
-      const app = createApp(
-        { DATABASE_URL: "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot" },
-        undefined,
-        async () => {
+      const app = createApp({}, undefined, {
+        database,
+        databaseCheck: async () => {
           throw new Error("connection refused");
         },
-      );
+      });
 
       const response = await request(app).get("/health/ready");
 
@@ -51,15 +52,6 @@ describe("GET /health/live", () => {
           details: null,
         },
       });
-    });
-
-    it("returns 503 when no database URL is configured", async () => {
-      const app = createApp({ DATABASE_URL: undefined, DIRECT_DATABASE_URL: undefined });
-
-      const response = await request(app).get("/health/ready");
-
-      expect(response.status).toBe(503);
-      expect(response.body.error.code).toBe("DATABASE_UNAVAILABLE");
     });
   });
 
@@ -179,23 +171,31 @@ describe("P3-02 errors and validation", () => {
     });
 
     it("returns 429 on the 11th auth attempt within one minute", async () => {
+      const authService = {
+        register: vi.fn(),
+        login: vi.fn(async () => {
+          throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
+        }),
+      } satisfies AuthService;
       const app = createApp(
         {
           AUTH_RATE_LIMIT_POINTS: 10,
           AUTH_RATE_LIMIT_DURATION_SECONDS: 60,
         },
-        (configuredApp) => {
-          configuredApp.post("/auth/login", (_request, response) => {
-            response.status(204).end();
-          });
-        },
+        undefined,
+        { services: { auth: authService } },
       );
 
       for (let attempt = 0; attempt < 10; attempt += 1) {
-        await request(app).post("/auth/login").expect(204);
+        await request(app)
+          .post("/api/v1/auth/login")
+          .send({ email: "ada@example.com", password: "correct horse battery" })
+          .expect(401);
       }
 
-      const response = await request(app).post("/auth/login");
+      const response = await request(app)
+        .post("/api/v1/auth/login")
+        .send({ email: "ada@example.com", password: "correct horse battery" });
 
       expect(response.status).toBe(429);
       expect(response.body.error.code).toBe("RATE_LIMIT_EXCEEDED");

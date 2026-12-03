@@ -14,7 +14,9 @@ WORKDIR /app
 COPY packages/config packages/config
 COPY packages/db packages/db
 COPY apps/api apps/api
-RUN pnpm --filter @sparkpilot/api build && pnpm --filter @sparkpilot/api deploy --prod /app/deploy
+RUN pnpm --filter @sparkpilot/db build \
+  && pnpm --filter @sparkpilot/api build \
+  && pnpm --filter @sparkpilot/api deploy --prod /app/deploy
 
 FROM node:24.15-alpine AS runtime
 WORKDIR /app

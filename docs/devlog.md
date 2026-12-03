@@ -70,3 +70,10 @@
 
 - Added shared Zod pagination query validation and page/cursor response metadata helpers.
 - Documented safe sorting, search, cursor, and database query rules in `docs/api.md`.
+
+## P4-01: Registration and organization bootstrap
+
+- Added validated registration with normalized email, Argon2id hashing, and separate route, controller, and service layers.
+- Injected one startup database client into API services and readiness checks; closed it on shutdown.
+- Made `DATABASE_URL` required and tested duplicate-email conflicts and transaction rollback.
+- Updated auth and rate-limit tests to use service dependencies and `/api/v1` routes.
