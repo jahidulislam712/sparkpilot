@@ -6,6 +6,7 @@ loadDotenv({
   path: path.resolve(process.cwd(), "../../.env"),
 });
 
+const requiredUrl = z.preprocess((value) => (value === "" ? undefined : value), z.url());
 const optionalUrl = z.preprocess((value) => (value === "" ? undefined : value), z.url().optional());
 
 const optionalPort = z.preprocess(
@@ -23,8 +24,9 @@ const envSchema = z
     RATE_LIMIT_DURATION_SECONDS: z.coerce.number().int().positive().default(60),
     AUTH_RATE_LIMIT_POINTS: z.coerce.number().int().positive().default(10),
     AUTH_RATE_LIMIT_DURATION_SECONDS: z.coerce.number().int().positive().default(60),
-    DATABASE_URL: optionalUrl,
+    DATABASE_URL: requiredUrl,
     DIRECT_DATABASE_URL: optionalUrl,
+    TEST_DATABASE_URL: optionalUrl,
     POSTGRES_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
     CORS_ORIGINS: z.string().default("http://localhost:3000"),
     JWT_SECRET: z.string().min(32).optional(),
@@ -61,13 +63,6 @@ const envSchema = z
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production") {
-      if (!value.DATABASE_URL) {
-        context.addIssue({
-          code: "custom",
-          path: ["DATABASE_URL"],
-          message: "Required in production",
-        });
-      }
       if (!value.JWT_SECRET) {
         context.addIssue({
           code: "custom",

@@ -19,6 +19,7 @@
 
 - Added Zod-validated environment parsing in `packages/config`.
 - Added `.env.example` and unit tests for valid and invalid configuration.
+- Made config tests independent of runner `DATABASE_URL` while preserving required validation.
 
 ## P1-01: Local services
 
@@ -65,3 +66,17 @@
 
 - Added configurable in-memory global and auth-route rate limits with standard limit headers.
 - Added coverage for global limits and the 11th auth request returning 429.
+
+## P3-05: Pagination and filtering
+
+- Added shared Zod pagination query validation and page/cursor response metadata helpers.
+- Documented safe sorting, search, cursor, and database query rules in `docs/api.md`.
+
+## P4-01: Registration and organization bootstrap
+
+- Added validated registration with normalized email, Argon2id hashing, and separate route, controller, and service layers.
+- Injected one startup database client into API services and readiness checks; closed it on shutdown.
+- Made `DATABASE_URL` required and tested duplicate-email conflicts and transaction rollback.
+- Updated auth and rate-limit tests to use service dependencies and `/api/v1` routes.
+- Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
+- Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.

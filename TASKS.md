@@ -142,7 +142,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** 11th login attempt in a minute returns 429.
 
 ### P3-05 Pagination and filtering helper
-- [ ] Shared `paginationSchema` and `paginate()` (page/limit or cursor, sort, search) used by every list endpoint
+- [x] Shared `paginationSchema` and `paginate()` (page/limit or cursor, sort, search) used by every list endpoint
 **Done:** documented in `docs/api.md`.
 
 ---
@@ -150,7 +150,7 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 4: Authentication
 
 ### P4-01 Registration and organization bootstrap
-- [ ] `POST /auth/register`: Zod, normalized email, Argon2id, create User + Organization + OWNER membership in one transaction
+- [x] `POST /auth/register`: Zod, normalized email, Argon2id, create User + Organization + OWNER membership in one transaction
 **Test:** duplicate email; rollback on failure.
 
 ### P4-02 Email sender and verification

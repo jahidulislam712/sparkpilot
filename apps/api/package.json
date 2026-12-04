@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "pnpm --filter @sparkpilot/db build && tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src test",
     "test": "vitest run test",
@@ -12,6 +12,8 @@
   "dependencies": {
     "@sparkpilot/config": "workspace:*",
     "@sparkpilot/db": "workspace:*",
+    "@sparkpilot/shared": "workspace:*",
+    "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "5.3.0",

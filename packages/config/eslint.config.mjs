@@ -32,4 +32,20 @@ export default defineConfig([
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
   prettier,
+  {
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/packages/*/src/**", "@sparkpilot/*/src/**", "@sparkpilot/*/dist/**"],
+              message:
+                "Import from the package entry point (e.g. '@sparkpilot/shared'), not its internals.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

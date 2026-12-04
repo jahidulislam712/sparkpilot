@@ -1,0 +1,108 @@
+import { randomUUID } from "node:crypto";
+
+import { env } from "@sparkpilot/config/env";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+
+import {
+  createDatabaseClient,
+  DuplicateEmailError,
+  registerAccount,
+  type RegisterAccountInput,
+} from "../src/index.js";
+
+const databaseUrl = env.TEST_DATABASE_URL;
+const database = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+const created: Array<{ email: string; organizationSlug: string }> = [];
+
+function getTestDatabase() {
+  if (!database) {
+    throw new Error("TEST_DATABASE_URL is required for database integration tests");
+  }
+  return database;
+}
+
+function createInput(suffix: string): RegisterAccountInput {
+  return {
+    email: `registration-${suffix}@example.test`,
+    name: "Registration Test",
+    passwordHash: "$argon2id$test-hash",
+    organizationName: "Registration Test Organization",
+    organizationSlug: `registration-test-${suffix}`,
+  };
+}
+
+async function removeCreatedRecords(): Promise<void> {
+  const db = database;
+  if (!db) {
+    return;
+  }
+  const records = created.splice(0);
+  for (const email of new Set(records.map((record) => record.email))) {
+    await db.orm.public.User.where({ email }).deleteAll();
+  }
+  for (const slug of new Set(records.map((record) => record.organizationSlug))) {
+    await db.orm.public.Organization.where({ slug }).deleteAll();
+  }
+}
+
+afterEach(removeCreatedRecords);
+afterAll(async () => database?.close());
+
+describe.skipIf(!databaseUrl)("account registration transactions", () => {
+  it("creates a user, organization, and owner membership", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+
+    const account = await registerAccount(db, input);
+    const memberships = await db.orm.public.Membership.where({
+      userId: account.user.id,
+      organizationId: account.organization.id,
+    }).all();
+
+    expect(account.user.email).toBe(input.email);
+    expect(account.organization.slug).toBe(input.organizationSlug);
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]?.role).toBe("OWNER");
+  });
+
+  it("rejects duplicate emails without creating another account", async () => {
+    const db = getTestDatabase();
+    const suffix = randomUUID();
+    const first = createInput(`${suffix}-first`);
+    const duplicate = { ...createInput(`${suffix}-second`), email: first.email };
+    created.push(first, duplicate);
+
+    await registerAccount(db, first);
+
+    await expect(registerAccount(db, duplicate)).rejects.toBeInstanceOf(DuplicateEmailError);
+
+    const users = await db.orm.public.User.where({ email: first.email }).all();
+    const organizations = await db.orm.public.Organization.where({
+      slug: duplicate.organizationSlug,
+    }).all();
+    expect(users).toHaveLength(1);
+    expect(organizations).toHaveLength(0);
+  });
+
+  it("rolls back user creation when organization creation fails", async () => {
+    const db = getTestDatabase();
+    const suffix = randomUUID();
+    const blocker = createInput(`${suffix}-blocker`);
+    const candidate = {
+      ...createInput(`${suffix}-candidate`),
+      organizationSlug: blocker.organizationSlug,
+    };
+    created.push(blocker, candidate);
+
+    await db.orm.public.Organization.create({
+      name: blocker.organizationName,
+      slug: blocker.organizationSlug,
+    });
+
+    await expect(registerAccount(db, candidate)).rejects.toThrow();
+
+    const users = await db.orm.public.User.where({ email: candidate.email }).all();
+    expect(users).toHaveLength(0);
+  });
+});

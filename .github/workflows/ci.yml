@@ -20,6 +20,8 @@ jobs:
     name: Validate
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

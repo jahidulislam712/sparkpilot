@@ -64,3 +64,11 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
     next();
   };
 }
+
+export function getValidatedBody<T>(request: Request): T {
+  const body = request.validated?.body;
+  if (body === undefined) {
+    throw new Error("Validated request body is missing");
+  }
+  return body as T;
+}

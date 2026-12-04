@@ -32,8 +32,8 @@
 | cookie-parser                   |            1.4.7 | HTTP cookie parsing                      |
 | @types/cors                     |           2.8.19 | TypeScript definitions for cors          |
 | @types/cookie-parser            |           1.4.10 | TypeScript definitions for cookie-parser |
-| pg                              |           8.23.1 | PostgreSQL readiness checks              |
 | rate-limiter-flexible           |           11.6.2 | In-memory API rate limiting              |
+| argon2                          |           0.45.2 | Argon2id password hashing with native binding |
 | Next.js                         |           16.4.6 | Minimal App Router web application       |
 | React                           |           19.3.1 | Next.js UI runtime                       |
 | Tailwind CSS                    |            4.3.5 | Web styling                              |
