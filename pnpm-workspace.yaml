@@ -7,6 +7,9 @@ catalog:
   vitest: 5.1.2
   "@types/node": 26.6.10
 
+overrides:
+  cross-spawn: 7.1.0
+
 allowBuilds:
   argon2: true
   esbuild: true
