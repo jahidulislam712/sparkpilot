@@ -1,9 +1,16 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+catalog:
+  typescript: 6.0.3
+  vitest: 5.1.2
+  "@types/node": 26.6.10
+
 allowBuilds:
   argon2: true
   esbuild: true
+
 minimumReleaseAgeExclude:
   - "@vitest/mocker@5.1.2"
   - "@vitest/spy@5.1.2"

@@ -4,9 +4,9 @@ import { env } from "@sparkpilot/config/env";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import {
+  createAuthRepository,
   createDatabaseClient,
   DuplicateEmailError,
-  registerAccount,
   type RegisterAccountInput,
 } from "../src/index.js";
 
@@ -54,7 +54,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     const input = createInput(randomUUID());
     created.push(input);
 
-    const account = await registerAccount(db, input);
+    const account = await createAuthRepository(db).register(input);
     const memberships = await db.orm.public.Membership.where({
       userId: account.user.id,
       organizationId: account.organization.id,
@@ -73,9 +73,11 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     const duplicate = { ...createInput(`${suffix}-second`), email: first.email };
     created.push(first, duplicate);
 
-    await registerAccount(db, first);
+    await createAuthRepository(db).register(first);
 
-    await expect(registerAccount(db, duplicate)).rejects.toBeInstanceOf(DuplicateEmailError);
+    await expect(createAuthRepository(db).register(duplicate)).rejects.toBeInstanceOf(
+      DuplicateEmailError,
+    );
 
     const users = await db.orm.public.User.where({ email: first.email }).all();
     const organizations = await db.orm.public.Organization.where({
@@ -100,7 +102,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
       slug: blocker.organizationSlug,
     });
 
-    await expect(registerAccount(db, candidate)).rejects.toThrow();
+    await expect(createAuthRepository(db).register(candidate)).rejects.toThrow();
 
     const users = await db.orm.public.User.where({ email: candidate.email }).all();
     expect(users).toHaveLength(0);

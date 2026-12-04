@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { type AuthRepository, createDatabaseClient, DuplicateEmailError } from "@sparkpilot/db";
-import { AppError } from "../src/errors/AppError";
-import { createAuthService } from "../src/modules/auth/auth.service";
+import { AppError } from "../../../src/errors/AppError";
+import { createAuthService } from "../../../src/modules/auth/auth.service";
 
 const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",

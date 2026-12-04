@@ -80,3 +80,9 @@
 - Updated auth and rate-limit tests to use service dependencies and `/api/v1` routes.
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
 - Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.
+
+## Database integration test execution
+
+- Corrected account integration tests to call the exported auth repository API.
+- Added a CI PostgreSQL service and initialized its schema so integration tests run instead of skipping.
+- Passed database URLs through Turbo's test task environment filter.

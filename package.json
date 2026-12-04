@@ -13,7 +13,10 @@
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test": "turbo run test",
+    "test:unit": "turbo run test:unit",
+    "test:integration": "turbo run test:integration",
     "typecheck": "turbo run typecheck",
     "db:emit": "pnpm --filter @sparkpilot/db db:emit",
     "db:init": "pnpm --filter @sparkpilot/db db:init",
@@ -33,7 +36,7 @@
     "lint-staged": "17.6.2",
     "prettier": "3.10.1",
     "turbo": "2.11.13",
-    "typescript": "6.0.3",
+    "typescript": "catalog:",
     "typescript-eslint": "8.74.0"
   }
 }

@@ -15,7 +15,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run test",
+    "test": "vitest run --passWithNoTests test",
+    "test:unit": "vitest run --passWithNoTests --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration",
     "db:emit": "prisma contract emit",
     "db:init": "prisma db init",
     "db:migrate": "prisma db migrate",
@@ -32,10 +34,10 @@
   },
   "devDependencies": {
     "@prisma/cli-engine": "0.10.4",
-    "@types/node": "^26.6.11",
+    "@types/node": "catalog:",
     "prisma": "8.0.0-rc.36",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

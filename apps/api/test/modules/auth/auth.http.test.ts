@@ -8,8 +8,8 @@ import {
   type AuthRepository,
   type RegisterAccountInput,
 } from "@sparkpilot/db";
-import { createApp } from "../src/app";
-import { createAuthService, type AuthService } from "../src/modules/auth/auth.service";
+import { createApp } from "../../../src/app";
+import { createAuthService, type AuthService } from "../../../src/modules/auth/auth.service";
 
 const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
