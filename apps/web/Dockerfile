@@ -24,8 +24,7 @@ FROM node:24.15-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN apk upgrade --no-cache \
-  && addgroup -S sparkpilot \
+RUN addgroup -S sparkpilot \
   && adduser -S sparkpilot -G sparkpilot \
   && rm -rf /usr/local/lib/node_modules/npm \
   && rm -rf /usr/local/lib/node_modules/corepack \
