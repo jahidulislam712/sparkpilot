@@ -7,6 +7,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/config/package.json packages/config/package.json
 COPY packages/db/package.json packages/db/package.json
+COPY packages/shared/package.json packages/shared/package.json
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @sparkpilot/api...
 
 FROM dependencies AS build
@@ -15,7 +16,9 @@ COPY packages/config packages/config
 COPY packages/db packages/db
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN pnpm --filter @sparkpilot/db build \
+RUN pnpm --filter @sparkpilot/config build \
+  && pnpm --filter @sparkpilot/shared build \
+  && pnpm --filter @sparkpilot/db build \
   && pnpm --filter @sparkpilot/api build \
   && pnpm --filter @sparkpilot/api deploy --prod --no-optional /app/deploy
 

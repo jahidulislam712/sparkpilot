@@ -108,6 +108,8 @@ jobs:
         run: |
           docker run --detach --name sparkpilot-api \
             --publish 127.0.0.1:13000:3000 \
+            --env DATABASE_URL=postgresql://sparkpilot:sparkpilot@127.0.0.1:5432/sparkpilot \
+            --env JWT_SECRET=local-smoke-only-secret-with-at-least-32-chars \
             "ghcr.io/${GITHUB_REPOSITORY_OWNER}/sparkpilot-api:${GITHUB_SHA}"
 
       - name: Smoke test deployed API

@@ -1,5 +1,5 @@
 import { MemberRole } from "@sparkpilot/shared";
-import type { DatabaseClient } from "../../prisma/db";
+import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface RegisterAccountInput {
   email: string;

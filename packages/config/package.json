@@ -1,12 +1,24 @@
 {
   "name": "@sparkpilot/config",
   "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "eslint.config.mjs",
+    "tsconfig.base.json"
+  ],
   "exports": {
     "./eslint": "./eslint.config.mjs",
     "./tsconfig": "./tsconfig.base.json",
-    "./env": "./src/env.ts"
+    "./env": {
+      "types": "./src/env.ts",
+      "development": "./src/env.ts",
+      "import": "./dist/env.js"
+    }
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },

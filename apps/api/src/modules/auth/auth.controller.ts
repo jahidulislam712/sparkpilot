@@ -2,8 +2,8 @@ import type { RequestHandler } from "express";
 
 import type { LoginInput, RegisterInput } from "@sparkpilot/shared";
 
-import { getValidatedBody } from "../../middleware/validate";
-import type { AuthService } from "./auth.service";
+import { getValidatedBody } from "../../middleware/validate.js";
+import type { AuthService } from "./auth.service.js";
 
 export interface AuthController {
   register: RequestHandler;
