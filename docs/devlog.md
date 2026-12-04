@@ -19,6 +19,7 @@
 
 - Added Zod-validated environment parsing in `packages/config`.
 - Added `.env.example` and unit tests for valid and invalid configuration.
+- Made config tests independent of runner `DATABASE_URL` while preserving required validation.
 
 ## P1-01: Local services
 

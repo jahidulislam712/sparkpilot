@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { parseEnv } from "./src/env";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+let parseEnv: typeof import("./src/env").parseEnv;
+
+beforeAll(async () => {
+  vi.stubEnv("DATABASE_URL", "postgresql://test:test@localhost:5432/test");
+  ({ parseEnv } = await import("./src/env"));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("parseEnv", () => {
   it("accepts valid environment values", () => {
