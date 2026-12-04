@@ -24,8 +24,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV API_HOST=0.0.0.0
 ENV API_PORT=3000
-RUN apk upgrade --no-cache \
-  && addgroup -S sparkpilot \
+RUN addgroup -S sparkpilot \
   && adduser -S sparkpilot -G sparkpilot \
   && rm -rf /usr/local/lib/node_modules/npm \
   && rm -rf /usr/local/lib/node_modules/corepack \
