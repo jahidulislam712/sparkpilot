@@ -1,9 +1,19 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { hashPassword, verifyPassword } from "./password.js";
 import { AppError } from "../../errors/AppError.js";
-import { DuplicateEmailError, type AuthRepository, type RegisteredAccount } from "@sparkpilot/db";
-import type { LoginInput, RegisterInput } from "@sparkpilot/shared";
+import {
+  DuplicateEmailError,
+  ExpiredEmailVerificationTokenError,
+  InvalidEmailVerificationTokenError,
+  UsedEmailVerificationTokenError,
+  type AuthRepository,
+  type RegisteredAccount,
+} from "@sparkpilot/db";
+import type { LoginInput, RegisterInput, VerifyEmailInput } from "@sparkpilot/shared";
+import type { Mailer } from "../../infrastructure/mailer.js";
+import { verifyEmailMessage } from "./verify-email.message.js";
+import { createAccessToken, type AccessTokenConfig } from "./access-token.js";
 
 interface AuthUser {
   id: string;
@@ -13,11 +23,19 @@ interface AuthUser {
 
 export interface AuthService {
   register(input: RegisterInput): Promise<RegisteredAccount>;
-  login(input: LoginInput): Promise<{ user: AuthUser }>;
+  login(input: LoginInput): Promise<{
+    user: AuthUser;
+    accessToken: string;
+    tokenType: "Bearer";
+    expiresIn: number;
+  }>;
+  verifyEmail(input: VerifyEmailInput): Promise<void>;
 }
 
 interface AuthServiceDeps {
   authRepository: AuthRepository;
+  mailer: Mailer;
+  accessToken: AccessTokenConfig;
 }
 
 // Organization slug
@@ -33,17 +51,36 @@ function organizationSlug(name: string): string {
   return `${base || "organization"}-${randomBytes(6).toString("hex")}`;
 }
 
-export function createAuthService({ authRepository }: AuthServiceDeps): AuthService {
+function hashEmailVerificationToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function createAuthService({
+  authRepository,
+  mailer,
+  accessToken,
+}: AuthServiceDeps): AuthService {
   return {
     async register(input) {
+      const verificationToken = randomBytes(32).toString("base64url");
+      const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
       try {
-        return await authRepository.register({
+        const account = await authRepository.register({
           email: input.email,
           name: input.name,
           passwordHash: await hashPassword(input.password),
           organizationName: input.organizationName,
           organizationSlug: organizationSlug(input.organizationName),
+          emailVerificationTokenHash: hashEmailVerificationToken(verificationToken),
+          emailVerificationExpiresAt: verificationExpiresAt,
         });
+
+        await mailer.send({
+          to: input.email,
+          ...verifyEmailMessage({ token: verificationToken }),
+        });
+        return account;
       } catch (error) {
         if (error instanceof DuplicateEmailError) {
           throw new AppError(
@@ -64,7 +101,48 @@ export function createAuthService({ authRepository }: AuthServiceDeps): AuthServ
         throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
       }
 
-      return { user: { id: user.id, email: user.email, name: user.name } };
+      if (user.disabledAt) {
+        throw new AppError(403, "ACCOUNT_DISABLED", "Account is disabled");
+      }
+
+      if (!user.emailVerifiedAt) {
+        throw new AppError(
+          403,
+          "EMAIL_NOT_VERIFIED",
+          "Verify your email address before logging in. Check your email for verification instructions.",
+        );
+      }
+
+      const { token, expiresIn } = await createAccessToken(user.id, accessToken);
+      if (!(await authRepository.recordSuccessfulLogin(user.id))) {
+        throw new AppError(403, "LOGIN_NOT_ALLOWED", "Account cannot log in");
+      }
+
+      return {
+        user: { id: user.id, email: user.email, name: user.name },
+        accessToken: token,
+        tokenType: "Bearer",
+        expiresIn,
+      };
+    },
+
+    async verifyEmail(input) {
+      try {
+        await authRepository.consumeEmailVerificationToken(hashEmailVerificationToken(input.token));
+      } catch (error) {
+        if (
+          error instanceof InvalidEmailVerificationTokenError ||
+          error instanceof ExpiredEmailVerificationTokenError ||
+          error instanceof UsedEmailVerificationTokenError
+        ) {
+          throw new AppError(
+            400,
+            "INVALID_EMAIL_VERIFICATION_TOKEN",
+            "Email verification token is invalid, expired, or already used",
+          );
+        }
+        throw error;
+      }
     },
   };
 }

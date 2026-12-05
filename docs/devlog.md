@@ -83,6 +83,17 @@
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
 - Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.
 
+## P4-02: Email sender and verification
+
+- Added generic console/SMTP delivery and escaped verification templates; kept token hashing inside auth.
+- Parsed SMTP port and secure settings; reject console email delivery in production.
+- Added `POST /api/v1/auth/verify-email` with validation and shared bad-token handling.
+
+## P4-03: Login and access token
+
+- Added verified/enabled account checks, successful-login timestamps, and 15-minute signed bearer JWTs.
+- Added fixed-algorithm token verification and regression tests for invalid credentials and tampered tokens.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

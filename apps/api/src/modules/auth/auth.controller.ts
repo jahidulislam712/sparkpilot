@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 
-import type { LoginInput, RegisterInput } from "@sparkpilot/shared";
+import type { LoginInput, RegisterInput, VerifyEmailInput } from "@sparkpilot/shared";
 
 import { getValidatedBody } from "../../middleware/validate.js";
 import type { AuthService } from "./auth.service.js";
@@ -8,6 +8,7 @@ import type { AuthService } from "./auth.service.js";
 export interface AuthController {
   register: RequestHandler;
   login: RequestHandler;
+  verifyEmail: RequestHandler;
 }
 
 export function createAuthController(authService: AuthService): AuthController {
@@ -23,8 +24,15 @@ export function createAuthController(authService: AuthService): AuthController {
     response.status(200).json(result);
   };
 
+  const verifyEmail: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<VerifyEmailInput>(request);
+    await authService.verifyEmail(input);
+    response.status(204).send();
+  };
+
   return {
     register,
     login,
+    verifyEmail,
   };
 }

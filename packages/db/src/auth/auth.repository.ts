@@ -7,10 +7,12 @@ export interface RegisterAccountInput {
   passwordHash: string;
   organizationName: string;
   organizationSlug: string;
+  emailVerificationTokenHash: string;
+  emailVerificationExpiresAt: Date;
 }
 
 export interface RegisteredAccount {
-  user: { id: string; email: string; name: string };
+  user: { id: string; email: string; name: string; emailVerified: boolean };
   organization: { id: string; name: string; slug: string };
 }
 
@@ -19,6 +21,29 @@ export interface UserWithPasswordHash {
   email: string;
   name: string;
   passwordHash: string;
+  emailVerifiedAt: Date | null;
+  disabledAt: Date | null;
+}
+
+export class InvalidEmailVerificationTokenError extends Error {
+  constructor() {
+    super("Email verification token is invalid");
+    this.name = "InvalidEmailVerificationTokenError";
+  }
+}
+
+export class ExpiredEmailVerificationTokenError extends Error {
+  constructor() {
+    super("Email verification token has expired");
+    this.name = "ExpiredEmailVerificationTokenError";
+  }
+}
+
+export class UsedEmailVerificationTokenError extends Error {
+  constructor() {
+    super("Email verification token has already been used");
+    this.name = "UsedEmailVerificationTokenError";
+  }
 }
 
 export class DuplicateEmailError extends Error {
@@ -52,6 +77,8 @@ function isDuplicateEmailError(error: unknown): boolean {
 export interface AuthRepository {
   register(input: RegisterAccountInput): Promise<RegisteredAccount>;
   findUserByEmail(email: string): Promise<UserWithPasswordHash | null>;
+  recordSuccessfulLogin(userId: string): Promise<boolean>;
+  consumeEmailVerificationToken(tokenHash: string): Promise<void>;
 }
 
 export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
@@ -80,8 +107,15 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
             role: MemberRole.OWNER,
           });
 
+          await tx.orm.public.EmailToken.create({
+            userId: user.id,
+            type: "VERIFY_EMAIL",
+            tokenHash: input.emailVerificationTokenHash,
+            expiresAt: input.emailVerificationExpiresAt,
+          });
+
           return {
-            user: { id: user.id, email: user.email, name: user.name },
+            user: { id: user.id, email: user.email, name: user.name, emailVerified: false },
             organization: { id: organization.id, name: organization.name, slug: organization.slug },
           };
         });
@@ -96,10 +130,54 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
     // find user by email
     async findUserByEmail(email) {
       const user = await db.orm.public.User.whereUnique({ email })
-        .select("id", "email", "name", "passwordHash")
+        .select("id", "email", "name", "passwordHash", "emailVerifiedAt", "disabledAt")
         .first();
 
       return user ?? null;
+    },
+
+    async recordSuccessfulLogin(userId) {
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User.whereUnique({ id: userId })
+          .select("emailVerifiedAt", "disabledAt")
+          .forUpdate()
+          .first();
+
+        if (!user || !user.emailVerifiedAt || user.disabledAt) {
+          return false;
+        }
+
+        await tx.orm.public.User.whereUnique({ id: userId }).update({
+          lastLoginAt: new Date(),
+        });
+        return true;
+      });
+    },
+
+    async consumeEmailVerificationToken(tokenHash) {
+      await db.transaction(async (tx) => {
+        const token = await tx.orm.public.EmailToken.whereUnique({ tokenHash })
+          .select("id", "userId", "type", "expiresAt", "usedAt")
+          .forUpdate()
+          .first();
+
+        if (!token || token.type !== "VERIFY_EMAIL") {
+          throw new InvalidEmailVerificationTokenError();
+        }
+        if (token.usedAt) {
+          throw new UsedEmailVerificationTokenError();
+        }
+        if (token.expiresAt.getTime() <= Date.now()) {
+          throw new ExpiredEmailVerificationTokenError();
+        }
+
+        await tx.orm.public.EmailToken.whereUnique({ id: token.id }).update({
+          usedAt: new Date(),
+        });
+        await tx.orm.public.User.whereUnique({ id: token.userId }).update({
+          emailVerifiedAt: new Date(),
+        });
+      });
     },
   };
 };

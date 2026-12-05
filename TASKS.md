@@ -154,11 +154,11 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** duplicate email; rollback on failure.
 
 ### P4-02 Email sender and verification
-- [ ] Mailer with `EMAIL_MODE=smtp|console`; random token stored as SHA-256 hash with expiry; `POST /auth/verify-email`; single use
+- [x] Mailer with `EMAIL_MODE=smtp|console`; random token stored as SHA-256 hash with expiry; `POST /auth/verify-email`; single use
 **Test:** expired and reused tokens fail.
 
 ### P4-03 Login and access token
-- [ ] `POST /auth/login` (verify password, block unverified/disabled users), 15-minute access JWT via `jose`, update `lastLoginAt`
+- [x] `POST /auth/login` (verify password, block unverified/disabled users), 15-minute access JWT via `jose`, update `lastLoginAt`
 **Test:** wrong password and tampered token → 401.
 
 ### P4-04 Refresh rotation and reuse detection

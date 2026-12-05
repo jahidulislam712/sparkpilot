@@ -28,6 +28,8 @@ function createInput(suffix: string): RegisterAccountInput {
     passwordHash: "$argon2id$test-hash",
     organizationName: "Registration Test Organization",
     organizationSlug: `registration-test-${suffix}`,
+    emailVerificationTokenHash: `verification-${suffix}`,
+    emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };
 }
 
@@ -106,5 +108,26 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
 
     const users = await db.orm.public.User.where({ email: candidate.email }).all();
     expect(users).toHaveLength(0);
+  });
+
+  it("records last login only for verified, enabled users", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+
+    expect(await repository.recordSuccessfulLogin(account.user.id)).toBe(false);
+
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({
+      emailVerifiedAt: new Date(),
+    });
+
+    expect(await repository.recordSuccessfulLogin(account.user.id)).toBe(true);
+
+    const user = await db.orm.public.User.whereUnique({ id: account.user.id })
+      .select("lastLoginAt")
+      .first();
+    expect(user?.lastLoginAt).toBeInstanceOf(Date);
   });
 });

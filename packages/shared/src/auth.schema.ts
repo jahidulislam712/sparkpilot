@@ -19,3 +19,11 @@ export const loginSchema = z
   .strict();
 
 export type LoginInput = z.output<typeof loginSchema>;
+
+export const verifyEmailSchema = z
+  .object({
+    token: z.string().trim().min(1).max(256),
+  })
+  .strict();
+
+export type VerifyEmailInput = z.output<typeof verifyEmailSchema>;
