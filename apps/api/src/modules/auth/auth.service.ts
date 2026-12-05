@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { hashPassword, verifyPassword } from "./password.js";
 import { AppError } from "../../errors/AppError.js";
@@ -23,19 +23,40 @@ interface AuthUser {
 
 export interface AuthService {
   register(input: RegisterInput): Promise<RegisteredAccount>;
-  login(input: LoginInput): Promise<{
-    user: AuthUser;
-    accessToken: string;
-    tokenType: "Bearer";
-    expiresIn: number;
-  }>;
+  login(input: LoginInput): Promise<AuthLoginResult>;
+  refresh(token: string): Promise<AuthRefreshResult>;
   verifyEmail(input: VerifyEmailInput): Promise<void>;
+}
+
+interface AuthLoginResult {
+  user: AuthUser;
+  accessToken: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+  refreshToken: string;
+  refreshTokenMaxAge: number;
+}
+
+interface AuthRefreshResult {
+  accessToken: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+  refreshToken: string;
+  refreshTokenMaxAge: number;
+}
+
+interface RefreshTokenCredentials {
+  token: string;
+  tokenHash: string;
+  expiresAt: Date;
+  maxAge: number;
 }
 
 interface AuthServiceDeps {
   authRepository: AuthRepository;
   mailer: Mailer;
   accessToken: AccessTokenConfig;
+  refreshTokenDays: number;
 }
 
 // Organization slug
@@ -55,10 +76,27 @@ function hashEmailVerificationToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function hashRefreshToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function createRefreshTokenCredentials(refreshTokenDays: number): RefreshTokenCredentials {
+  const token = randomBytes(32).toString("base64url");
+  const maxAge = refreshTokenDays * 24 * 60 * 60 * 1000;
+
+  return {
+    token,
+    tokenHash: hashRefreshToken(token),
+    expiresAt: new Date(Date.now() + maxAge),
+    maxAge,
+  };
+}
+
 export function createAuthService({
   authRepository,
   mailer,
   accessToken,
+  refreshTokenDays,
 }: AuthServiceDeps): AuthService {
   return {
     async register(input) {
@@ -114,7 +152,15 @@ export function createAuthService({
       }
 
       const { token, expiresIn } = await createAccessToken(user.id, accessToken);
-      if (!(await authRepository.recordSuccessfulLogin(user.id))) {
+      const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
+      if (
+        !(await authRepository.createLoginSession({
+          userId: user.id,
+          familyId: randomUUID(),
+          tokenHash: refreshToken.tokenHash,
+          expiresAt: refreshToken.expiresAt,
+        }))
+      ) {
         throw new AppError(403, "LOGIN_NOT_ALLOWED", "Account cannot log in");
       }
 
@@ -123,6 +169,42 @@ export function createAuthService({
         accessToken: token,
         tokenType: "Bearer",
         expiresIn,
+        refreshToken: refreshToken.token,
+        refreshTokenMaxAge: refreshToken.maxAge,
+      };
+    },
+
+    async refresh(presentedToken) {
+      const replacementToken = createRefreshTokenCredentials(refreshTokenDays);
+      const rotation = await authRepository.rotateRefreshToken({
+        tokenHash: hashRefreshToken(presentedToken),
+        replacementTokenHash: replacementToken.tokenHash,
+        replacementExpiresAt: replacementToken.expiresAt,
+      });
+
+      if (rotation.status === "reused") {
+        throw new AppError(
+          401,
+          "REFRESH_TOKEN_REUSED",
+          "Refresh token reuse detected; sign in again",
+        );
+      }
+
+      if (rotation.status === "account_unavailable") {
+        throw new AppError(403, "ACCOUNT_NOT_AVAILABLE", "Account cannot refresh tokens");
+      }
+
+      if (rotation.status !== "rotated") {
+        throw new AppError(401, "INVALID_REFRESH_TOKEN", "Refresh token is invalid or expired");
+      }
+
+      const { token, expiresIn } = await createAccessToken(rotation.userId, accessToken);
+      return {
+        accessToken: token,
+        tokenType: "Bearer",
+        expiresIn,
+        refreshToken: replacementToken.token,
+        refreshTokenMaxAge: replacementToken.maxAge,
       };
     },
 

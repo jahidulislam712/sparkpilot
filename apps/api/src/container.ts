@@ -51,6 +51,7 @@ export function createServices(
         secret: config.JWT_SECRET,
         ttlMinutes: config.ACCESS_TOKEN_TTL_MINUTES,
       },
+      refreshTokenDays: config.REFRESH_TOKEN_DAYS,
     });
 
   // const conversations = overrides.conversations ?? createConversationService({ database, billing });

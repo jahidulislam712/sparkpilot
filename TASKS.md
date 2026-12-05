@@ -162,7 +162,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** wrong password and tampered token → 401.
 
 ### P4-04 Refresh rotation and reuse detection
-- [ ] Opaque refresh token in httpOnly+Secure+SameSite cookie, stored hashed with `familyId`; `POST /auth/refresh` rotates it; reuse of a used token revokes the family
+- [x] Opaque refresh token in httpOnly+Secure+SameSite cookie, stored hashed with `familyId`; `POST /auth/refresh` rotates it; reuse of a used token revokes the family
 **Test:** replay revokes family.
 
 ### P4-05 Logout

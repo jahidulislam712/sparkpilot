@@ -25,6 +25,26 @@ export interface UserWithPasswordHash {
   disabledAt: Date | null;
 }
 
+export interface CreateLoginSessionInput {
+  userId: string;
+  familyId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
+export interface RotateRefreshTokenInput {
+  tokenHash: string;
+  replacementTokenHash: string;
+  replacementExpiresAt: Date;
+}
+
+export type RefreshTokenRotationResult =
+  | { status: "rotated"; userId: string }
+  | { status: "reused" }
+  | { status: "expired" }
+  | { status: "invalid" }
+  | { status: "account_unavailable" };
+
 export class InvalidEmailVerificationTokenError extends Error {
   constructor() {
     super("Email verification token is invalid");
@@ -77,7 +97,8 @@ function isDuplicateEmailError(error: unknown): boolean {
 export interface AuthRepository {
   register(input: RegisterAccountInput): Promise<RegisteredAccount>;
   findUserByEmail(email: string): Promise<UserWithPasswordHash | null>;
-  recordSuccessfulLogin(userId: string): Promise<boolean>;
+  createLoginSession(input: CreateLoginSessionInput): Promise<boolean>;
+  rotateRefreshToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRotationResult>;
   consumeEmailVerificationToken(tokenHash: string): Promise<void>;
 }
 
@@ -136,9 +157,9 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
       return user ?? null;
     },
 
-    async recordSuccessfulLogin(userId) {
+    async createLoginSession(input) {
       return db.transaction(async (tx) => {
-        const user = await tx.orm.public.User.whereUnique({ id: userId })
+        const user = await tx.orm.public.User.whereUnique({ id: input.userId })
           .select("emailVerifiedAt", "disabledAt")
           .forUpdate()
           .first();
@@ -147,10 +168,69 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
           return false;
         }
 
-        await tx.orm.public.User.whereUnique({ id: userId }).update({
+        await tx.orm.public.User.whereUnique({ id: input.userId }).update({
           lastLoginAt: new Date(),
         });
+        await tx.orm.public.RefreshToken.create({
+          userId: input.userId,
+          familyId: input.familyId,
+          tokenHash: input.tokenHash,
+          expiresAt: input.expiresAt,
+        });
         return true;
+      });
+    },
+
+    async rotateRefreshToken(input) {
+      return db.transaction(async (tx) => {
+        const token = await tx.orm.public.RefreshToken.whereUnique({ tokenHash: input.tokenHash })
+          .select("id", "userId", "familyId", "expiresAt", "usedAt", "revokedAt")
+          .forUpdate()
+          .first();
+
+        if (!token) {
+          return { status: "invalid" };
+        }
+
+        if (token.usedAt) {
+          await tx.orm.public.RefreshToken.where({
+            familyId: token.familyId,
+            revokedAt: null,
+          }).updateAll({ revokedAt: new Date() });
+          return { status: "reused" };
+        }
+
+        if (token.revokedAt) {
+          return { status: "invalid" };
+        }
+
+        if (token.expiresAt.getTime() <= Date.now()) {
+          return { status: "expired" };
+        }
+
+        const user = await tx.orm.public.User.whereUnique({ id: token.userId })
+          .select("emailVerifiedAt", "disabledAt")
+          .forUpdate()
+          .first();
+
+        if (!user || !user.emailVerifiedAt || user.disabledAt) {
+          await tx.orm.public.RefreshToken.where({
+            familyId: token.familyId,
+            revokedAt: null,
+          }).updateAll({ revokedAt: new Date() });
+          return { status: "account_unavailable" };
+        }
+
+        const usedAt = new Date();
+        await tx.orm.public.RefreshToken.whereUnique({ id: token.id }).update({ usedAt });
+        await tx.orm.public.RefreshToken.create({
+          userId: token.userId,
+          familyId: token.familyId,
+          tokenHash: input.replacementTokenHash,
+          expiresAt: input.replacementExpiresAt,
+        });
+
+        return { status: "rotated", userId: token.userId };
       });
     },
 

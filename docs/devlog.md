@@ -94,6 +94,11 @@
 - Added verified/enabled account checks, successful-login timestamps, and 15-minute signed bearer JWTs.
 - Added fixed-algorithm token verification and regression tests for invalid credentials and tampered tokens.
 
+## P4-04: Refresh rotation and reuse detection
+
+- Stored hashed opaque refresh tokens and rotated token families in locked database transactions.
+- Set refresh tokens in Secure, HttpOnly, SameSite cookies; reused tokens revoke their family.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

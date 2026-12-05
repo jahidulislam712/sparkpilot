@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { env } from "@sparkpilot/config/env";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -110,24 +110,65 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     expect(users).toHaveLength(0);
   });
 
-  it("records last login only for verified, enabled users", async () => {
+  it("rotates refresh tokens and revokes reused token families", async () => {
     const db = getTestDatabase();
     const input = createInput(randomUUID());
     created.push(input);
     const repository = createAuthRepository(db);
     const account = await repository.register(input);
 
-    expect(await repository.recordSuccessfulLogin(account.user.id)).toBe(false);
+    const familyId = randomUUID();
+    const firstTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const replacementTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const secondReplacementHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const expiresAt = new Date(Date.now() + 60_000);
+
+    expect(
+      await repository.createLoginSession({
+        userId: account.user.id,
+        familyId,
+        tokenHash: firstTokenHash,
+        expiresAt,
+      }),
+    ).toBe(false);
 
     await db.orm.public.User.whereUnique({ id: account.user.id }).update({
       emailVerifiedAt: new Date(),
     });
 
-    expect(await repository.recordSuccessfulLogin(account.user.id)).toBe(true);
+    expect(
+      await repository.createLoginSession({
+        userId: account.user.id,
+        familyId,
+        tokenHash: firstTokenHash,
+        expiresAt,
+      }),
+    ).toBe(true);
+
+    expect(
+      await repository.rotateRefreshToken({
+        tokenHash: firstTokenHash,
+        replacementTokenHash,
+        replacementExpiresAt: expiresAt,
+      }),
+    ).toEqual({ status: "rotated", userId: account.user.id });
+
+    expect(
+      await repository.rotateRefreshToken({
+        tokenHash: firstTokenHash,
+        replacementTokenHash: secondReplacementHash,
+        replacementExpiresAt: expiresAt,
+      }),
+    ).toEqual({ status: "reused" });
 
     const user = await db.orm.public.User.whereUnique({ id: account.user.id })
       .select("lastLoginAt")
       .first();
     expect(user?.lastLoginAt).toBeInstanceOf(Date);
+    const activeFamilyTokens = await db.orm.public.RefreshToken.where({
+      familyId,
+      revokedAt: null,
+    }).all();
+    expect(activeFamilyTokens).toHaveLength(0);
   });
 });

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -23,13 +25,15 @@ const accessTokenConfig = {
   secret: "test-access-token-secret-at-least-32-bytes",
   ttlMinutes: 15,
 };
+const refreshTokenDays = 30;
 
 describe("auth service", () => {
   it("maps duplicate email errors to a conflict AppError", async () => {
     const authRepository = {
       register: vi.fn().mockRejectedValue(new DuplicateEmailError()),
       findUserByEmail: vi.fn(),
-      recordSuccessfulLogin: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
 
@@ -37,6 +41,7 @@ describe("auth service", () => {
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      refreshTokenDays,
     });
 
     const error = await service
@@ -62,11 +67,17 @@ describe("auth service", () => {
         organization: { id: "org-1", name: "Analytical Engines", slug: "engines-1" },
       }),
       findUserByEmail: vi.fn(),
-      recordSuccessfulLogin: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const mailer = createTestMailer();
-    const service = createAuthService({ authRepository, mailer, accessToken: accessTokenConfig });
+    const service = createAuthService({
+      authRepository,
+      mailer,
+      accessToken: accessTokenConfig,
+      refreshTokenDays,
+    });
 
     await service.register({
       email: "ada@example.com",
@@ -97,13 +108,15 @@ describe("auth service", () => {
       const authRepository = {
         register: vi.fn(),
         findUserByEmail: vi.fn(),
-        recordSuccessfulLogin: vi.fn(),
+        createLoginSession: vi.fn(),
+        rotateRefreshToken: vi.fn(),
         consumeEmailVerificationToken: vi.fn().mockRejectedValue(domainError),
       } satisfies AuthRepository;
       const service = createAuthService({
         authRepository,
         mailer: createTestMailer(),
         accessToken: accessTokenConfig,
+        refreshTokenDays,
       });
 
       const error = await service
@@ -129,13 +142,15 @@ describe("auth service", () => {
         emailVerifiedAt: new Date(),
         disabledAt: null,
       }),
-      recordSuccessfulLogin: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      refreshTokenDays,
     });
 
     await expect(
@@ -144,7 +159,7 @@ describe("auth service", () => {
       statusCode: 401,
       code: "INVALID_CREDENTIALS",
     });
-    expect(authRepository.recordSuccessfulLogin).not.toHaveBeenCalled();
+    expect(authRepository.createLoginSession).not.toHaveBeenCalled();
   });
 
   it("blocks unverified and disabled accounts", async () => {
@@ -164,13 +179,15 @@ describe("auth service", () => {
           emailVerifiedAt: account.emailVerifiedAt,
           disabledAt: account.disabledAt,
         }),
-        recordSuccessfulLogin: vi.fn(),
+        createLoginSession: vi.fn(),
+        rotateRefreshToken: vi.fn(),
         consumeEmailVerificationToken: vi.fn(),
       } satisfies AuthRepository;
       const service = createAuthService({
         authRepository,
         mailer: createTestMailer(),
         accessToken: accessTokenConfig,
+        refreshTokenDays,
       });
 
       await expect(
@@ -179,7 +196,7 @@ describe("auth service", () => {
         statusCode: 403,
         code: account.code,
       });
-      expect(authRepository.recordSuccessfulLogin).not.toHaveBeenCalled();
+      expect(authRepository.createLoginSession).not.toHaveBeenCalled();
     }
   });
 
@@ -194,13 +211,15 @@ describe("auth service", () => {
         emailVerifiedAt: new Date(),
         disabledAt: null,
       }),
-      recordSuccessfulLogin: vi.fn().mockResolvedValue(true),
+      createLoginSession: vi.fn().mockResolvedValue(true),
+      rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      refreshTokenDays,
     });
 
     const result = await service.login({
@@ -212,10 +231,73 @@ describe("auth service", () => {
       user: { id: "user-1", email: "ada@example.com" },
       tokenType: "Bearer",
       expiresIn: 900,
+      refreshTokenMaxAge: refreshTokenDays * 24 * 60 * 60 * 1000,
     });
     expect(await verifyAccessToken(result.accessToken, accessTokenConfig.secret)).toEqual({
       userId: "user-1",
     });
-    expect(authRepository.recordSuccessfulLogin).toHaveBeenCalledWith("user-1");
+    expect(authRepository.createLoginSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user-1",
+        familyId: expect.any(String),
+        tokenHash: expect.any(String),
+        expiresAt: expect.any(Date),
+      }),
+    );
+    expect(result.refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(result.refreshToken).not.toBe(
+      vi.mocked(authRepository.createLoginSession).mock.calls[0]?.[0].tokenHash,
+    );
+  });
+
+  it("hashes presented refresh tokens and rotates them", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
+      consumeEmailVerificationToken: vi.fn(),
+    } satisfies AuthRepository;
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      refreshTokenDays,
+    });
+    const presentedToken = "presented-refresh-token";
+
+    const result = await service.refresh(presentedToken);
+
+    expect(authRepository.rotateRefreshToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tokenHash: createHash("sha256").update(presentedToken).digest("hex"),
+        replacementTokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        replacementExpiresAt: expect.any(Date),
+      }),
+    );
+    expect(result.refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(result.refreshToken).not.toBe(presentedToken);
+    expect(result.expiresIn).toBe(900);
+  });
+
+  it("rejects reused refresh tokens with 401", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn().mockResolvedValue({ status: "reused" }),
+      consumeEmailVerificationToken: vi.fn(),
+    } satisfies AuthRepository;
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      refreshTokenDays,
+    });
+
+    await expect(service.refresh("reused-refresh-token")).rejects.toMatchObject({
+      statusCode: 401,
+      code: "REFRESH_TOKEN_REUSED",
+    });
   });
 });

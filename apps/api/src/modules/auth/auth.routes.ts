@@ -10,6 +10,7 @@ export function createAuthRouter(controller: AuthController): Router {
 
   router.post("/register", validate({ body: registerSchema }), controller.register);
   router.post("/login", validate({ body: loginSchema }), controller.login);
+  router.post("/refresh", controller.refresh);
   router.post("/verify-email", validate({ body: verifyEmailSchema }), controller.verifyEmail);
 
   return router;
