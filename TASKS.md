@@ -174,7 +174,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** full flow via Mailpit.
 
 ### P4-07 Profile and `authenticate` middleware
-- [ ] `GET/PATCH /auth/me`, `POST /auth/change-password`; `authenticate` attaches typed `req.auth`
+- [x] `GET/PATCH /auth/me`, `POST /auth/change-password`; `authenticate` attaches typed `req.auth`
 **Test:** 401 without/with bad token, 200 with valid.
 
 ---

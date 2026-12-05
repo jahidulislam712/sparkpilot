@@ -29,10 +29,33 @@ const accessTokenConfig = {
 const refreshTokenDays = 30;
 const webAppUrl = "https://app.example.test";
 
+function createAuthRepositoryStub(overrides: Partial<AuthRepository> = {}): AuthRepository {
+  return {
+    register: async () => {
+      throw new Error("Unexpected register call");
+    },
+    findUserByEmail: async () => null,
+    findUserById: async () => null,
+    updateUserName: async () => null,
+    updatePasswordHashIfUnchanged: async () => false,
+    createLoginSession: async () => false,
+    rotateRefreshToken: async () => ({ status: "invalid" }),
+    revokeRefreshTokenFamily: async () => {},
+    revokeAllRefreshTokens: async () => {},
+    createPasswordResetToken: async () => false,
+    consumePasswordResetToken: async () => {},
+    consumeEmailVerificationToken: async () => {},
+    ...overrides,
+  };
+}
+
 describe("auth service", () => {
   it("maps duplicate email errors to a conflict AppError", async () => {
     const authRepository = {
       register: vi.fn().mockRejectedValue(new DuplicateEmailError()),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -73,6 +96,9 @@ describe("auth service", () => {
         user: { id: "user-1", email: "ada@example.com", name: "Ada" },
         organization: { id: "org-1", name: "Analytical Engines", slug: "engines-1" },
       }),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -119,6 +145,9 @@ describe("auth service", () => {
     ]) {
       const authRepository = {
         register: vi.fn(),
+        findUserById: vi.fn(),
+        updateUserName: vi.fn(),
+        updatePasswordHashIfUnchanged: vi.fn(),
         findUserByEmail: vi.fn(),
         createLoginSession: vi.fn(),
         rotateRefreshToken: vi.fn(),
@@ -151,6 +180,9 @@ describe("auth service", () => {
   it("rejects wrong passwords with 401 without updating last login", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn().mockResolvedValue({
         id: "user-1",
         email: "ada@example.com",
@@ -193,6 +225,9 @@ describe("auth service", () => {
     ]) {
       const authRepository = {
         register: vi.fn(),
+        findUserById: vi.fn(),
+        updateUserName: vi.fn(),
+        updatePasswordHashIfUnchanged: vi.fn(),
         findUserByEmail: vi.fn().mockResolvedValue({
           id: "user-1",
           email: "ada@example.com",
@@ -230,6 +265,9 @@ describe("auth service", () => {
   it("issues a 15-minute bearer token and updates last login", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn().mockResolvedValue({
         id: "user-1",
         email: "ada@example.com",
@@ -285,6 +323,9 @@ describe("auth service", () => {
   it("hashes presented refresh tokens and rotates them", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
@@ -320,6 +361,9 @@ describe("auth service", () => {
   it("rejects reused refresh tokens with 401", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "reused" }),
@@ -346,6 +390,9 @@ describe("auth service", () => {
   it("hashes logout tokens before revoking their session family or user sessions", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -375,6 +422,9 @@ describe("auth service", () => {
   it("stores only a hashed, expiring password reset token and sends a reset email", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -422,6 +472,9 @@ describe("auth service", () => {
   it("does not send reset email when account does not exist", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -449,6 +502,9 @@ describe("auth service", () => {
   it("hashes new passwords and reset tokens before consuming a reset", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -484,6 +540,9 @@ describe("auth service", () => {
   it("maps invalid, expired, and reused password reset tokens to a bad request", async () => {
     const authRepository = {
       register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
@@ -507,5 +566,78 @@ describe("auth service", () => {
       statusCode: 400,
       code: "INVALID_PASSWORD_RESET_TOKEN",
     });
+  });
+
+  it("returns and updates the authenticated user's profile", async () => {
+    const user = {
+      id: "user-1",
+      email: "ada@example.com",
+      name: "Ada",
+      passwordHash: "stored-hash",
+      emailVerifiedAt: new Date(),
+      disabledAt: null,
+    };
+    const updatedProfile = { id: user.id, email: user.email, name: "Ada Byron" };
+    const authRepository = createAuthRepositoryStub({
+      findUserById: vi.fn().mockResolvedValue(user),
+      updateUserName: vi.fn().mockResolvedValue(updatedProfile),
+    });
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+
+    await expect(service.getProfile(user.id)).resolves.toEqual({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+    });
+    await expect(service.updateProfile(user.id, { name: "Ada Byron" })).resolves.toEqual(
+      updatedProfile,
+    );
+    expect(authRepository.updateUserName).toHaveBeenCalledWith(user.id, "Ada Byron");
+  });
+
+  it("hashes new passwords and revokes sessions only after verifying current password", async () => {
+    const oldPassword = "old secure password";
+    const newPassword = "new secure password";
+    const passwordHash = await hashPassword(oldPassword);
+    const authRepository = createAuthRepositoryStub({
+      findUserById: vi.fn().mockResolvedValue({
+        id: "user-1",
+        email: "ada@example.com",
+        name: "Ada",
+        passwordHash,
+        emailVerifiedAt: new Date(),
+        disabledAt: null,
+      }),
+      updatePasswordHashIfUnchanged: vi.fn().mockResolvedValue(true),
+    });
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+
+    await service.changePassword("user-1", { currentPassword: oldPassword, newPassword });
+
+    const input = vi.mocked(authRepository.updatePasswordHashIfUnchanged).mock.calls[0]?.[0];
+    expect(input?.userId).toBe("user-1");
+    expect(input?.expectedPasswordHash).toBe(passwordHash);
+    expect(input?.passwordHash).toMatch(/^\$argon2id\$/);
+    if (!input) {
+      throw new Error("Password change did not reach the auth repository");
+    }
+    expect(await verifyPassword(newPassword, input.passwordHash)).toBe(true);
+
+    await expect(
+      service.changePassword("user-1", { currentPassword: "wrong password", newPassword }),
+    ).rejects.toMatchObject({ statusCode: 400, code: "INVALID_CURRENT_PASSWORD" });
+    expect(authRepository.updatePasswordHashIfUnchanged).toHaveBeenCalledOnce();
   });
 });

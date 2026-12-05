@@ -25,6 +25,18 @@ export interface UserWithPasswordHash {
   disabledAt: Date | null;
 }
 
+export interface AuthUserProfile {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface UpdatePasswordHashInput {
+  userId: string;
+  expectedPasswordHash: string;
+  passwordHash: string;
+}
+
 export interface CreateLoginSessionInput {
   userId: string;
   familyId: string;
@@ -115,6 +127,9 @@ function isDuplicateEmailError(error: unknown): boolean {
 export interface AuthRepository {
   register(input: RegisterAccountInput): Promise<RegisteredAccount>;
   findUserByEmail(email: string): Promise<UserWithPasswordHash | null>;
+  findUserById(userId: string): Promise<UserWithPasswordHash | null>;
+  updateUserName(userId: string, name: string): Promise<AuthUserProfile | null>;
+  updatePasswordHashIfUnchanged(input: UpdatePasswordHashInput): Promise<boolean>;
   createLoginSession(input: CreateLoginSessionInput): Promise<boolean>;
   rotateRefreshToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRotationResult>;
   revokeRefreshTokenFamily(tokenHash: string): Promise<void>;
@@ -177,6 +192,53 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
         .first();
 
       return user ?? null;
+    },
+
+    async findUserById(userId) {
+      const user = await db.orm.public.User.whereUnique({ id: userId })
+        .select("id", "email", "name", "passwordHash", "emailVerifiedAt", "disabledAt")
+        .first();
+
+      return user ?? null;
+    },
+
+    async updateUserName(userId, name) {
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User.whereUnique({ id: userId })
+          .select("id", "email", "name")
+          .forUpdate()
+          .first();
+
+        if (!user) {
+          return null;
+        }
+
+        await tx.orm.public.User.whereUnique({ id: userId }).update({ name });
+        return { ...user, name };
+      });
+    },
+
+    async updatePasswordHashIfUnchanged(input) {
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User.whereUnique({ id: input.userId })
+          .select("passwordHash")
+          .forUpdate()
+          .first();
+
+        if (!user || user.passwordHash !== input.expectedPasswordHash) {
+          return false;
+        }
+
+        const now = new Date();
+        await tx.orm.public.User.whereUnique({ id: input.userId }).update({
+          passwordHash: input.passwordHash,
+        });
+        await tx.orm.public.RefreshToken.where({
+          userId: input.userId,
+          revokedAt: null,
+        }).updateAll({ revokedAt: now });
+        return true;
+      });
     },
 
     async createLoginSession(input) {

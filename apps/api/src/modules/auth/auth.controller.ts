@@ -1,10 +1,12 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 
 import type {
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  UpdateProfileInput,
   VerifyEmailInput,
 } from "@sparkpilot/shared";
 
@@ -25,6 +27,9 @@ const refreshCookieOptions = {
 export interface AuthController {
   register: RequestHandler;
   login: RequestHandler;
+  getProfile: RequestHandler;
+  updateProfile: RequestHandler;
+  changePassword: RequestHandler;
   refresh: RequestHandler;
   logout: RequestHandler;
   logoutAll: RequestHandler;
@@ -34,6 +39,13 @@ export interface AuthController {
 }
 
 export function createAuthController(authService: AuthService): AuthController {
+  const getAuthUserId = (request: Request): string => {
+    if (!request.auth) {
+      throw new AppError(401, "ACCESS_TOKEN_REQUIRED", "Bearer access token is required");
+    }
+    return request.auth.userId;
+  };
+
   const register: RequestHandler = async (request, response) => {
     const input = getValidatedBody<RegisterInput>(request);
     const account = await authService.register(input);
@@ -48,6 +60,23 @@ export function createAuthController(authService: AuthService): AuthController {
       maxAge: refreshTokenMaxAge,
     });
     response.status(200).json(result);
+  };
+
+  const getProfile: RequestHandler = async (request, response) => {
+    const profile = await authService.getProfile(getAuthUserId(request));
+    response.status(200).json(profile);
+  };
+
+  const updateProfile: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<UpdateProfileInput>(request);
+    const profile = await authService.updateProfile(getAuthUserId(request), input);
+    response.status(200).json(profile);
+  };
+
+  const changePassword: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<ChangePasswordInput>(request);
+    await authService.changePassword(getAuthUserId(request), input);
+    response.status(204).send();
   };
 
   const refresh: RequestHandler = async (request, response) => {
@@ -107,6 +136,9 @@ export function createAuthController(authService: AuthService): AuthController {
   return {
     register,
     login,
+    getProfile,
+    updateProfile,
+    changePassword,
     refresh,
     logout,
     logoutAll,

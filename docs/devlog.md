@@ -109,6 +109,11 @@
 - Added one-hour, single-use reset tokens stored hashed; successful resets update the password and revoke refresh sessions atomically.
 - Added generic forgot-password responses, a Mailpit-backed integration flow, and standard action-button emails linking to verification and reset routes.
 
+## P4-07: Profile and authenticated routes
+
+- Added bearer-token authentication with typed request identity and protected profile endpoints.
+- Added profile name updates and verified password changes with atomic refresh-session revocation.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

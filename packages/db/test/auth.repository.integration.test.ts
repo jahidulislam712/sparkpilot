@@ -299,4 +299,64 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
       }),
     ).rejects.toBeInstanceOf(InvalidPasswordResetTokenError);
   });
+
+  it("updates profiles and changes passwords atomically with refresh revocation", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+    const originalPasswordHash = "$argon2id$original-password-hash";
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({
+      passwordHash: originalPasswordHash,
+      emailVerifiedAt: new Date(),
+    });
+
+    expect(await repository.findUserById(account.user.id)).toMatchObject({
+      id: account.user.id,
+      email: input.email,
+      passwordHash: originalPasswordHash,
+    });
+    await expect(repository.updateUserName(account.user.id, "Updated Name")).resolves.toEqual({
+      id: account.user.id,
+      email: input.email,
+      name: "Updated Name",
+    });
+
+    const refreshTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const expiresAt = new Date(Date.now() + 60_000);
+    expect(
+      await repository.createLoginSession({
+        userId: account.user.id,
+        familyId: randomUUID(),
+        tokenHash: refreshTokenHash,
+        expiresAt,
+      }),
+    ).toBe(true);
+
+    await expect(
+      repository.updatePasswordHashIfUnchanged({
+        userId: account.user.id,
+        expectedPasswordHash: "stale-password-hash",
+        passwordHash: "must-not-be-saved",
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      repository.updatePasswordHashIfUnchanged({
+        userId: account.user.id,
+        expectedPasswordHash: originalPasswordHash,
+        passwordHash: "updated-password-hash",
+      }),
+    ).resolves.toBe(true);
+
+    const user = await db.orm.public.User.whereUnique({ id: account.user.id })
+      .select("passwordHash")
+      .first();
+    const activeRefreshTokens = await db.orm.public.RefreshToken.where({
+      userId: account.user.id,
+      revokedAt: null,
+    }).all();
+    expect(user?.passwordHash).toBe("updated-password-hash");
+    expect(activeRefreshTokens).toHaveLength(0);
+  });
 });

@@ -10,12 +10,16 @@ import {
   UsedEmailVerificationTokenError,
   type AuthRepository,
   type RegisteredAccount,
+  type UserWithPasswordHash,
 } from "@sparkpilot/db";
 import type {
+  AuthProfile,
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  UpdateProfileInput,
   VerifyEmailInput,
 } from "@sparkpilot/shared";
 import type { Mailer } from "../../infrastructure/mailer.js";
@@ -33,6 +37,9 @@ export interface AuthService {
   register(input: RegisterInput): Promise<RegisteredAccount>;
   login(input: LoginInput): Promise<AuthLoginResult>;
   refresh(token: string): Promise<AuthRefreshResult>;
+  getProfile(userId: string): Promise<AuthProfile>;
+  updateProfile(userId: string, input: UpdateProfileInput): Promise<AuthProfile>;
+  changePassword(userId: string, input: ChangePasswordInput): Promise<void>;
   logout(token: string): Promise<void>;
   logoutAll(token: string): Promise<void>;
   forgotPassword(input: ForgotPasswordInput): Promise<void>;
@@ -95,6 +102,27 @@ function hashRefreshToken(token: string): string {
 
 function hashPasswordResetToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function requireActiveUser(user: UserWithPasswordHash | null): UserWithPasswordHash {
+  if (!user) {
+    throw new AppError(
+      401,
+      "INVALID_ACCESS_TOKEN",
+      "Account associated with access token is unavailable",
+    );
+  }
+  if (user.disabledAt) {
+    throw new AppError(403, "ACCOUNT_DISABLED", "Account is disabled");
+  }
+  if (!user.emailVerifiedAt) {
+    throw new AppError(403, "EMAIL_NOT_VERIFIED", "Verify your email address before continuing");
+  }
+  return user;
+}
+
+function authProfile(user: { id: string; email: string; name: string }): AuthProfile {
+  return { id: user.id, email: user.email, name: user.name };
 }
 
 function createRefreshTokenCredentials(refreshTokenDays: number): RefreshTokenCredentials {
@@ -224,6 +252,44 @@ export function createAuthService({
         refreshToken: replacementToken.token,
         refreshTokenMaxAge: replacementToken.maxAge,
       };
+    },
+
+    async getProfile(userId) {
+      const user = requireActiveUser(await authRepository.findUserById(userId));
+      return authProfile(user);
+    },
+
+    async updateProfile(userId, input) {
+      requireActiveUser(await authRepository.findUserById(userId));
+      if (input.name === undefined) {
+        throw new AppError(400, "INVALID_PROFILE_UPDATE", "At least one profile field is required");
+      }
+
+      const user = await authRepository.updateUserName(userId, input.name);
+      if (!user) {
+        throw new AppError(
+          401,
+          "INVALID_ACCESS_TOKEN",
+          "Account associated with access token is unavailable",
+        );
+      }
+      return authProfile(user);
+    },
+
+    async changePassword(userId, input) {
+      const user = requireActiveUser(await authRepository.findUserById(userId));
+      if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
+        throw new AppError(400, "INVALID_CURRENT_PASSWORD", "Current password is incorrect");
+      }
+
+      const updated = await authRepository.updatePasswordHashIfUnchanged({
+        userId,
+        expectedPasswordHash: user.passwordHash,
+        passwordHash: await hashPassword(input.newPassword),
+      });
+      if (!updated) {
+        throw new AppError(400, "INVALID_CURRENT_PASSWORD", "Current password is incorrect");
+      }
     },
 
     async logout(token) {
