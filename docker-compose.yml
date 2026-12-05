@@ -48,6 +48,7 @@ services:
       API_PORT: 3000
       DATABASE_URL: postgresql://sparkpilot:sparkpilot@postgres:5432/sparkpilot
       JWT_SECRET: local-development-only-secret-with-at-least-32-chars
+      EMAIL_MODE: smpt
     ports:
       - "127.0.0.1:${FULL_API_PORT:-13000}:3000"
     depends_on:
