@@ -84,4 +84,21 @@ describe("parseEnv", () => {
       }),
     ).toThrow("EMAIL_MODE: SMTP email mode is required in production");
   });
+
+  it("accepts SMTP settings for the production API smoke test", () => {
+    const env = parseEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot",
+      JWT_SECRET: "local-smoke-only-secret-with-at-least-32-chars",
+      EMAIL_MODE: "smtp",
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: "1025",
+      SMTP_SECURE: "false",
+      SMTP_FROM: "no-reply@sparkpilot.local",
+    });
+
+    expect(env.EMAIL_MODE).toBe("smtp");
+    expect(env.SMTP_PORT).toBe(1025);
+    expect(env.SMTP_SECURE).toBe(false);
+  });
 });
