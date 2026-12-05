@@ -83,6 +83,37 @@
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
 - Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.
 
+## P4-02: Email sender and verification
+
+- Added generic console/SMTP delivery and escaped verification templates; kept token hashing inside auth.
+- Parsed SMTP port and secure settings; reject console email delivery in production.
+- Added `POST /api/v1/auth/verify-email` with validation and shared bad-token handling.
+
+## P4-03: Login and access token
+
+- Added verified/enabled account checks, successful-login timestamps, and 15-minute signed bearer JWTs.
+- Added fixed-algorithm token verification and regression tests for invalid credentials and tampered tokens.
+
+## P4-04: Refresh rotation and reuse detection
+
+- Stored hashed opaque refresh tokens and rotated token families in locked database transactions.
+- Set refresh tokens in Secure, HttpOnly, SameSite cookies; reused tokens revoke their family.
+
+## P4-05: Logout
+
+- Added idempotent logout endpoints that revoke the current refresh-token family or all user sessions.
+- Cleared the refresh cookie on logout and widened its path to cover auth routes.
+
+## P4-06: Password reset
+
+- Added one-hour, single-use reset tokens stored hashed; successful resets update the password and revoke refresh sessions atomically.
+- Added generic forgot-password responses, a Mailpit-backed integration flow, and standard action-button emails linking to verification and reset routes.
+
+## P4-07: Profile and authenticated routes
+
+- Added bearer-token authentication with typed request identity and protected profile endpoints.
+- Added profile name updates and verified password changes with atomic refresh-session revocation.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

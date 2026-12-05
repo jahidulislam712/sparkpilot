@@ -176,6 +176,12 @@ describe("P3-02 errors and validation", () => {
         login: vi.fn(async () => {
           throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
         }),
+        refresh: vi.fn(),
+        logout: vi.fn(),
+        logoutAll: vi.fn(),
+        verifyEmail: vi.fn(),
+        forgotPassword: vi.fn(),
+        resetPassword: vi.fn(),
       } satisfies AuthService;
       const app = createApp(
         {

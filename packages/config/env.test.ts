@@ -19,6 +19,8 @@ describe("parseEnv", () => {
       API_PORT: "4000",
       LOG_LEVEL: "debug",
       POSTGRES_PORT: "15432",
+      SMTP_PORT: "1025",
+      SMTP_SECURE: "false",
       TEST_DATABASE_URL: "postgresql://test:test@localhost:5432/test",
       RATE_LIMIT_POINTS: "75",
       AUTH_RATE_LIMIT_POINTS: "10",
@@ -30,6 +32,9 @@ describe("parseEnv", () => {
     expect(env.API_PORT).toBe(4000);
     expect(env.LOG_LEVEL).toBe("debug");
     expect(env.POSTGRES_PORT).toBe(15432);
+    expect(env.SMTP_PORT).toBe(1025);
+    expect(env.SMTP_SECURE).toBe(false);
+    expect(env.WEB_APP_URL).toBe("http://localhost:3000");
     expect(env.TEST_DATABASE_URL).toBe("postgresql://test:test@localhost:5432/test");
     expect(env.RATE_LIMIT_POINTS).toBe(75);
     expect(env.RATE_LIMIT_DURATION_SECONDS).toBe(60);
@@ -47,6 +52,15 @@ describe("parseEnv", () => {
     ).toThrow("Invalid environment configuration");
   });
 
+  it("rejects a frontend URL that does not use HTTP or HTTPS", () => {
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        WEB_APP_URL: "ftp://app.example.test",
+      }),
+    ).toThrow("Invalid environment configuration");
+  });
+
   it("requires database URL in every environment", () => {
     expect(() => parseEnv({ NODE_ENV: "test" })).toThrow("Invalid environment configuration");
   });
@@ -58,5 +72,33 @@ describe("parseEnv", () => {
         DATABASE_URL: "postgresql://test:test@localhost:5432/test",
       }),
     ).toThrow("Invalid environment configuration");
+  });
+
+  it("rejects console email delivery in production", () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        JWT_SECRET: "a-production-secret-with-at-least-32-characters",
+        EMAIL_MODE: "console",
+      }),
+    ).toThrow("EMAIL_MODE: SMTP email mode is required in production");
+  });
+
+  it("accepts SMTP settings for the production API smoke test", () => {
+    const env = parseEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot",
+      JWT_SECRET: "local-smoke-only-secret-with-at-least-32-chars",
+      EMAIL_MODE: "smtp",
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: "1025",
+      SMTP_SECURE: "false",
+      SMTP_FROM: "no-reply@sparkpilot.local",
+    });
+
+    expect(env.EMAIL_MODE).toBe("smtp");
+    expect(env.SMTP_PORT).toBe(1025);
+    expect(env.SMTP_SECURE).toBe(false);
   });
 });

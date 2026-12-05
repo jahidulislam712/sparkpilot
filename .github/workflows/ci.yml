@@ -37,6 +37,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "wget --quiet --tries=1 --spider http://127.0.0.1:8025/livez"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -100,6 +110,11 @@ jobs:
             --publish 127.0.0.1:13000:3000 \
             --env DATABASE_URL=postgresql://sparkpilot:sparkpilot@127.0.0.1:5432/sparkpilot \
             --env JWT_SECRET=local-smoke-only-secret-with-at-least-32-chars \
+            --env EMAIL_MODE=smtp \
+            --env SMTP_HOST=127.0.0.1 \
+            --env SMTP_PORT=1025 \
+            --env SMTP_SECURE=false \
+            --env SMTP_FROM=no-reply@sparkpilot.local \
             sparkpilot-api:ci
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error http://127.0.0.1:13000/health/live; then

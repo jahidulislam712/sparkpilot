@@ -14,6 +14,7 @@ import { createApiRouter } from "./routes/index.js";
 import { AppError } from "./errors/AppError.js";
 import { errorHandler, notFound } from "./middleware/error.js";
 import { createRateLimitMiddleware } from "./middleware/rate-limit.js";
+import { createAuthenticate } from "./middleware/authenticate.js";
 import { createServices, type Services } from "./container.js";
 
 // -----------------------------------------------------------------------------
@@ -72,9 +73,21 @@ export function createApp(
   // Initialize application utilities.
   const app = express();
 
+  const isDevelopment = config.NODE_ENV === "development";
+
   const logger = pino({
     name: "sparkpilot-api",
     level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL,
+    ...(isDevelopment && {
+      transport: {
+        target: "pino-pretty",
+        options: {
+          colorise: true,
+          translateTime: "SYS:yyyy-mm-dd HH:MM:ss",
+          ignore: "pid,hostname",
+        },
+      },
+    }),
   });
 
   const corsOrigins = parseCorsOrigins(config.CORS_ORIGINS);
@@ -133,10 +146,10 @@ export function createApp(
   // Register API modules
   // ---------------------------------------------------------------------------
   // Create application services once.
-  const services = createServices(database, dependencies.services);
+  const services = createServices(database, config, dependencies.services);
 
   // Register API modules.
-  app.use("/api/v1", createApiRouter(services));
+  app.use("/api/v1", createApiRouter(services, createAuthenticate(config.JWT_SECRET)));
 
   // ---------------------------------------------------------------------------
   // Health checks

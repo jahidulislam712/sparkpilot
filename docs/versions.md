@@ -34,6 +34,8 @@
 | @types/cookie-parser            |           1.4.10 | TypeScript definitions for cookie-parser |
 | rate-limiter-flexible           |           11.6.2 | In-memory API rate limiting              |
 | argon2                          |           0.45.2 | Argon2id password hashing with native binding |
+| jose                            |           6.2.19 | Signed and verified access JWTs |
+| Nodemailer                      |           10.6.3 | SMTP and console email delivery |
 | Next.js                         |           16.4.6 | Minimal App Router web application       |
 | React                           |           19.3.1 | Next.js UI runtime                       |
 | Tailwind CSS                    |            4.3.5 | Web styling                              |
