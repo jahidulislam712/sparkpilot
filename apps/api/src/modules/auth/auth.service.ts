@@ -5,14 +5,22 @@ import { AppError } from "../../errors/AppError.js";
 import {
   DuplicateEmailError,
   ExpiredEmailVerificationTokenError,
+  InvalidPasswordResetTokenError,
   InvalidEmailVerificationTokenError,
   UsedEmailVerificationTokenError,
   type AuthRepository,
   type RegisteredAccount,
 } from "@sparkpilot/db";
-import type { LoginInput, RegisterInput, VerifyEmailInput } from "@sparkpilot/shared";
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  VerifyEmailInput,
+} from "@sparkpilot/shared";
 import type { Mailer } from "../../infrastructure/mailer.js";
 import { verifyEmailMessage } from "./verify-email.message.js";
+import { passwordResetMessage } from "./password-reset.message.js";
 import { createAccessToken, type AccessTokenConfig } from "./access-token.js";
 
 interface AuthUser {
@@ -25,6 +33,10 @@ export interface AuthService {
   register(input: RegisterInput): Promise<RegisteredAccount>;
   login(input: LoginInput): Promise<AuthLoginResult>;
   refresh(token: string): Promise<AuthRefreshResult>;
+  logout(token: string): Promise<void>;
+  logoutAll(token: string): Promise<void>;
+  forgotPassword(input: ForgotPasswordInput): Promise<void>;
+  resetPassword(input: ResetPasswordInput): Promise<void>;
   verifyEmail(input: VerifyEmailInput): Promise<void>;
 }
 
@@ -57,6 +69,7 @@ interface AuthServiceDeps {
   mailer: Mailer;
   accessToken: AccessTokenConfig;
   refreshTokenDays: number;
+  webAppUrl: string;
 }
 
 // Organization slug
@@ -80,6 +93,10 @@ function hashRefreshToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function hashPasswordResetToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 function createRefreshTokenCredentials(refreshTokenDays: number): RefreshTokenCredentials {
   const token = randomBytes(32).toString("base64url");
   const maxAge = refreshTokenDays * 24 * 60 * 60 * 1000;
@@ -97,6 +114,7 @@ export function createAuthService({
   mailer,
   accessToken,
   refreshTokenDays,
+  webAppUrl,
 }: AuthServiceDeps): AuthService {
   return {
     async register(input) {
@@ -116,7 +134,7 @@ export function createAuthService({
 
         await mailer.send({
           to: input.email,
-          ...verifyEmailMessage({ token: verificationToken }),
+          ...verifyEmailMessage({ token: verificationToken, webAppUrl }),
         });
         return account;
       } catch (error) {
@@ -206,6 +224,50 @@ export function createAuthService({
         refreshToken: replacementToken.token,
         refreshTokenMaxAge: replacementToken.maxAge,
       };
+    },
+
+    async logout(token) {
+      await authRepository.revokeRefreshTokenFamily(hashRefreshToken(token));
+    },
+
+    async logoutAll(token) {
+      await authRepository.revokeAllRefreshTokens(hashRefreshToken(token));
+    },
+
+    async forgotPassword(input) {
+      const token = randomBytes(32).toString("base64url");
+      const tokenCreated = await authRepository.createPasswordResetToken({
+        email: input.email,
+        tokenHash: hashPasswordResetToken(token),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      if (!tokenCreated) {
+        return;
+      }
+
+      await mailer.send({
+        to: input.email,
+        ...passwordResetMessage({ token, webAppUrl }),
+      });
+    },
+
+    async resetPassword(input) {
+      try {
+        await authRepository.consumePasswordResetToken({
+          tokenHash: hashPasswordResetToken(input.token),
+          passwordHash: await hashPassword(input.password),
+        });
+      } catch (error) {
+        if (error instanceof InvalidPasswordResetTokenError) {
+          throw new AppError(
+            400,
+            "INVALID_PASSWORD_RESET_TOKEN",
+            "Password reset token is invalid, expired, or already used",
+          );
+        }
+        throw error;
+      }
     },
 
     async verifyEmail(input) {

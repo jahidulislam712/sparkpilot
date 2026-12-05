@@ -37,6 +37,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "wget --quiet --tries=1 --spider http://127.0.0.1:8025/livez"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

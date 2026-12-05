@@ -7,12 +7,13 @@ import {
   createDatabaseClient,
   DuplicateEmailError,
   ExpiredEmailVerificationTokenError,
+  InvalidPasswordResetTokenError,
   UsedEmailVerificationTokenError,
 } from "@sparkpilot/db";
 import { AppError } from "../../../src/errors/AppError";
 import { verifyAccessToken } from "../../../src/modules/auth/access-token";
 import { createAuthService } from "../../../src/modules/auth/auth.service";
-import { hashPassword } from "../../../src/modules/auth/password";
+import { hashPassword, verifyPassword } from "../../../src/modules/auth/password";
 
 const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
@@ -26,6 +27,7 @@ const accessTokenConfig = {
   ttlMinutes: 15,
 };
 const refreshTokenDays = 30;
+const webAppUrl = "https://app.example.test";
 
 describe("auth service", () => {
   it("maps duplicate email errors to a conflict AppError", async () => {
@@ -35,12 +37,17 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
 
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
 
@@ -70,12 +77,17 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const mailer = createTestMailer();
     const service = createAuthService({
       authRepository,
       mailer,
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
 
@@ -95,7 +107,7 @@ describe("auth service", () => {
         to: "ada@example.com",
         subject: "Verify your SparkPilot email",
         html: expect.stringContaining("Verify your email address"),
-        text: expect.stringContaining("Verify your email address by entering this token:"),
+        text: expect.stringContaining("https://app.example.test/verify-email?token="),
       }),
     );
   });
@@ -111,11 +123,16 @@ describe("auth service", () => {
         createLoginSession: vi.fn(),
         rotateRefreshToken: vi.fn(),
         consumeEmailVerificationToken: vi.fn().mockRejectedValue(domainError),
+        revokeRefreshTokenFamily: vi.fn(),
+        revokeAllRefreshTokens: vi.fn(),
+        createPasswordResetToken: vi.fn(),
+        consumePasswordResetToken: vi.fn(),
       } satisfies AuthRepository;
       const service = createAuthService({
         authRepository,
         mailer: createTestMailer(),
         accessToken: accessTokenConfig,
+        webAppUrl,
         refreshTokenDays,
       });
 
@@ -145,11 +162,16 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
 
@@ -182,11 +204,16 @@ describe("auth service", () => {
         createLoginSession: vi.fn(),
         rotateRefreshToken: vi.fn(),
         consumeEmailVerificationToken: vi.fn(),
+        revokeRefreshTokenFamily: vi.fn(),
+        revokeAllRefreshTokens: vi.fn(),
+        createPasswordResetToken: vi.fn(),
+        consumePasswordResetToken: vi.fn(),
       } satisfies AuthRepository;
       const service = createAuthService({
         authRepository,
         mailer: createTestMailer(),
         accessToken: accessTokenConfig,
+        webAppUrl,
         refreshTokenDays,
       });
 
@@ -214,11 +241,16 @@ describe("auth service", () => {
       createLoginSession: vi.fn().mockResolvedValue(true),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
 
@@ -257,11 +289,16 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
     const presentedToken = "presented-refresh-token";
@@ -287,17 +324,188 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "reused" }),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
 
     await expect(service.refresh("reused-refresh-token")).rejects.toMatchObject({
       statusCode: 401,
       code: "REFRESH_TOKEN_REUSED",
+    });
+  });
+
+  it("hashes logout tokens before revoking their session family or user sessions", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      consumeEmailVerificationToken: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
+    } satisfies AuthRepository;
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+    const token = "logout-refresh-token";
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+
+    await service.logout(token);
+    await service.logoutAll(token);
+
+    expect(authRepository.revokeRefreshTokenFamily).toHaveBeenCalledWith(tokenHash);
+    expect(authRepository.revokeAllRefreshTokens).toHaveBeenCalledWith(tokenHash);
+  });
+
+  it("stores only a hashed, expiring password reset token and sends a reset email", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn().mockResolvedValue(true),
+      consumePasswordResetToken: vi.fn(),
+      consumeEmailVerificationToken: vi.fn(),
+    } satisfies AuthRepository;
+    const mailer = createTestMailer();
+    const service = createAuthService({
+      authRepository,
+      mailer,
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+    const startedAt = Date.now();
+
+    await service.forgotPassword({ email: "ada@example.com" });
+
+    const tokenInput = vi.mocked(authRepository.createPasswordResetToken).mock.calls[0]?.[0];
+    const message = vi.mocked(mailer.send).mock.calls[0]?.[0];
+    const actionUrl = message?.text.match(/Reset password: (\S+)/)?.[1];
+    const token = actionUrl ? new URL(actionUrl).searchParams.get("token") : null;
+    expect(tokenInput?.email).toBe("ada@example.com");
+    expect(tokenInput?.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(tokenInput?.expiresAt.getTime()).toBeGreaterThan(startedAt + 59 * 60 * 1000);
+    expect(tokenInput?.expiresAt.getTime()).toBeLessThanOrEqual(startedAt + 60 * 60 * 1000 + 1000);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(
+      createHash("sha256")
+        .update(token ?? "")
+        .digest("hex"),
+    ).toBe(tokenInput?.tokenHash);
+    expect(message).toMatchObject({
+      to: "ada@example.com",
+      subject: "Reset your SparkPilot password",
+    });
+    expect(message?.html).toContain('<table role="presentation"');
+    expect(message?.text).toContain("https://app.example.test/reset-password?token=");
+    expect(message?.text).toContain("This link expires in 1 hour.");
+  });
+
+  it("does not send reset email when account does not exist", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn().mockResolvedValue(false),
+      consumePasswordResetToken: vi.fn(),
+      consumeEmailVerificationToken: vi.fn(),
+    } satisfies AuthRepository;
+    const mailer = createTestMailer();
+    const service = createAuthService({
+      authRepository,
+      mailer,
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+
+    await service.forgotPassword({ email: "missing@example.com" });
+
+    expect(authRepository.createPasswordResetToken).toHaveBeenCalledOnce();
+    expect(mailer.send).not.toHaveBeenCalled();
+  });
+
+  it("hashes new passwords and reset tokens before consuming a reset", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
+      consumeEmailVerificationToken: vi.fn(),
+    } satisfies AuthRepository;
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+    const token = "password-reset-token";
+    const password = "new secure password";
+
+    await service.resetPassword({ token, password });
+
+    const input = vi.mocked(authRepository.consumePasswordResetToken).mock.calls[0]?.[0];
+    expect(input).toBeDefined();
+    if (!input) {
+      throw new Error("Reset request did not reach the auth repository");
+    }
+    expect(input?.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
+    expect(input?.passwordHash).not.toBe(password);
+    expect(input?.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(await verifyPassword(password, input.passwordHash)).toBe(true);
+  });
+
+  it("maps invalid, expired, and reused password reset tokens to a bad request", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn().mockRejectedValue(new InvalidPasswordResetTokenError()),
+      consumeEmailVerificationToken: vi.fn(),
+    } satisfies AuthRepository;
+    const service = createAuthService({
+      authRepository,
+      mailer: createTestMailer(),
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+
+    await expect(
+      service.resetPassword({ token: "invalid-token", password: "new secure password" }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: "INVALID_PASSWORD_RESET_TOKEN",
     });
   });
 });

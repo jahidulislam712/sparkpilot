@@ -16,7 +16,7 @@ const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
 );
 const registrationResponse = {
-  user: { id: "user-1", email: "ada@example.com", name: "Ada" },
+  user: { id: "user-1", email: "ada@example.com", name: "Ada", emailVerified: false },
   organization: { id: "org-1", name: "Analytical Engines", slug: "analytical-engines-a1b2c3" },
 };
 
@@ -33,6 +33,7 @@ const accessTokenConfig = {
   ttlMinutes: 15,
 };
 const refreshTokenDays = 30;
+const webAppUrl = "https://app.example.test";
 
 afterAll(() => database.close());
 
@@ -49,11 +50,16 @@ describe("POST /api/v1/auth/register", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const authService = createAuthService({
       authRepository,
       mailer: createTestMailer(),
       accessToken: accessTokenConfig,
+      webAppUrl,
       refreshTokenDays,
     });
     const app = createApp({}, undefined, { database, services: { auth: authService } });
@@ -83,6 +89,10 @@ describe("POST /api/v1/auth/register", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -91,6 +101,7 @@ describe("POST /api/v1/auth/register", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -107,7 +118,11 @@ describe("POST /api/v1/auth/register", () => {
       register: vi.fn(async () => registrationResponse),
       login: vi.fn(),
       refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
       verifyEmail: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
     } satisfies AuthService;
     const app = createApp({}, undefined, { database, services: { auth: authService } });
 
@@ -129,6 +144,10 @@ describe("POST /api/v1/auth/verify-email", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn().mockResolvedValue(undefined),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -137,6 +156,7 @@ describe("POST /api/v1/auth/verify-email", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -159,6 +179,10 @@ describe("POST /api/v1/auth/verify-email", () => {
       consumeEmailVerificationToken: vi
         .fn()
         .mockRejectedValue(new UsedEmailVerificationTokenError()),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -167,6 +191,7 @@ describe("POST /api/v1/auth/verify-email", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -185,7 +210,11 @@ describe("POST /api/v1/auth/verify-email", () => {
       register: vi.fn(),
       login: vi.fn(),
       refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
       verifyEmail: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
     } satisfies AuthService;
     const app = createApp({}, undefined, { database, services: { auth: authService } });
 
@@ -212,6 +241,10 @@ describe("POST /api/v1/auth/login", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -220,6 +253,7 @@ describe("POST /api/v1/auth/login", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -248,6 +282,10 @@ describe("POST /api/v1/auth/login", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -256,6 +294,7 @@ describe("POST /api/v1/auth/login", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -287,6 +326,10 @@ describe("POST /api/v1/auth/login", () => {
       createLoginSession: vi.fn().mockResolvedValue(true),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -295,6 +338,7 @@ describe("POST /api/v1/auth/login", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -311,7 +355,7 @@ describe("POST /api/v1/auth/login", () => {
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Strict");
-    expect(cookie).toContain("Path=/api/v1/auth/refresh");
+    expect(cookie).toContain("Path=/api/v1/auth");
     expect(cookie).toContain("Max-Age=2592000");
     expect(authRepository.createLoginSession).toHaveBeenCalledOnce();
   });
@@ -325,6 +369,10 @@ describe("POST /api/v1/auth/refresh", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -333,6 +381,7 @@ describe("POST /api/v1/auth/refresh", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -362,6 +411,10 @@ describe("POST /api/v1/auth/refresh", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "reused" }),
       consumeEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
     const app = createApp({}, undefined, {
       database,
@@ -370,6 +423,7 @@ describe("POST /api/v1/auth/refresh", () => {
           authRepository,
           mailer: createTestMailer(),
           accessToken: accessTokenConfig,
+          webAppUrl,
           refreshTokenDays,
         }),
       },
@@ -388,7 +442,11 @@ describe("POST /api/v1/auth/refresh", () => {
       register: vi.fn(),
       login: vi.fn(),
       refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
       verifyEmail: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
     } satisfies AuthService;
     const app = createApp({}, undefined, { database, services: { auth: authService } });
 
@@ -397,5 +455,173 @@ describe("POST /api/v1/auth/refresh", () => {
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("INVALID_REFRESH_TOKEN");
     expect(authService.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/v1/auth/logout", () => {
+  it("revokes the current session family and clears the refresh cookie", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn().mockResolvedValue(undefined),
+      logoutAll: vi.fn(),
+      verifyEmail: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", "sparkpilot_refresh=presented-token");
+
+    expect(response.status).toBe(204);
+    expect(authService.logout).toHaveBeenCalledWith("presented-token");
+    expect(response.headers["set-cookie"]?.[0]).toContain("sparkpilot_refresh=;");
+    expect(response.headers["set-cookie"]?.[0]).toContain("Path=/api/v1/auth");
+    expect(response.headers["set-cookie"]?.[0]).toContain("HttpOnly");
+    expect(response.headers["set-cookie"]?.[0]).toContain("Secure");
+    expect(response.headers["set-cookie"]?.[0]).toContain("SameSite=Strict");
+  });
+
+  it("clears cookie and succeeds when no refresh token exists", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
+      verifyEmail: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app).post("/api/v1/auth/logout");
+
+    expect(response.status).toBe(204);
+    expect(authService.logout).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]?.[0]).toContain("sparkpilot_refresh=;");
+  });
+});
+
+describe("POST /api/v1/auth/logout-all", () => {
+  it("revokes all sessions for the presented user and clears the refresh cookie", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn().mockResolvedValue(undefined),
+      verifyEmail: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/logout-all")
+      .set("Cookie", "sparkpilot_refresh=presented-token");
+
+    expect(response.status).toBe(204);
+    expect(authService.logoutAll).toHaveBeenCalledWith("presented-token");
+    expect(response.headers["set-cookie"]?.[0]).toContain("sparkpilot_refresh=;");
+  });
+});
+
+describe("POST /api/v1/auth/forgot-password", () => {
+  it("returns the same generic response after requesting a reset", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
+      forgotPassword: vi.fn().mockResolvedValue(undefined),
+      resetPassword: vi.fn(),
+      verifyEmail: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .send({ email: " ADA@EXAMPLE.COM " });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      message: "If an account exists for this email, password reset instructions will be sent.",
+    });
+    expect(authService.forgotPassword).toHaveBeenCalledWith({ email: "ada@example.com" });
+  });
+
+  it("validates email before requesting a reset", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
+      verifyEmail: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .send({ email: "not-an-email" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(authService.forgotPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/v1/auth/reset-password", () => {
+  it("resets the password with a validated token and returns 204", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn().mockResolvedValue(undefined),
+      verifyEmail: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .send({ token: " reset-token ", password: "new secure password" });
+
+    expect(response.status).toBe(204);
+    expect(authService.resetPassword).toHaveBeenCalledWith({
+      token: "reset-token",
+      password: "new secure password",
+    });
+  });
+
+  it("rejects invalid reset input before calling the service", async () => {
+    const authService = {
+      register: vi.fn(),
+      login: vi.fn(),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      logoutAll: vi.fn(),
+      forgotPassword: vi.fn(),
+      resetPassword: vi.fn(),
+      verifyEmail: vi.fn(),
+    } satisfies AuthService;
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/reset-password")
+      .send({ token: "", password: "short" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(authService.resetPassword).not.toHaveBeenCalled();
   });
 });

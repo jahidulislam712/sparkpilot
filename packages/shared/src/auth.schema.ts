@@ -27,3 +27,20 @@ export const verifyEmailSchema = z
   .strict();
 
 export type VerifyEmailInput = z.output<typeof verifyEmailSchema>;
+
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  })
+  .strict();
+
+export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(1).max(256),
+    password: z.string().min(6).max(128),
+  })
+  .strict();
+
+export type ResetPasswordInput = z.output<typeof resetPasswordSchema>;

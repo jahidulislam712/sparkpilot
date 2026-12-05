@@ -1,13 +1,19 @@
 import type { RequestHandler } from "express";
 
-import type { LoginInput, RegisterInput, VerifyEmailInput } from "@sparkpilot/shared";
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  VerifyEmailInput,
+} from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody } from "../../middleware/validate.js";
 import type { AuthService } from "./auth.service.js";
 
 export const REFRESH_TOKEN_COOKIE_NAME = "sparkpilot_refresh";
-export const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth/refresh";
+export const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth";
 
 const refreshCookieOptions = {
   httpOnly: true,
@@ -20,6 +26,10 @@ export interface AuthController {
   register: RequestHandler;
   login: RequestHandler;
   refresh: RequestHandler;
+  logout: RequestHandler;
+  logoutAll: RequestHandler;
+  forgotPassword: RequestHandler;
+  resetPassword: RequestHandler;
   verifyEmail: RequestHandler;
 }
 
@@ -54,6 +64,40 @@ export function createAuthController(authService: AuthService): AuthController {
     response.status(200).json(result);
   };
 
+  const logout: RequestHandler = async (request, response) => {
+    const token = request.cookies?.[REFRESH_TOKEN_COOKIE_NAME];
+    if (typeof token === "string" && token.length > 0) {
+      await authService.logout(token);
+    }
+
+    response.clearCookie(REFRESH_TOKEN_COOKIE_NAME, refreshCookieOptions);
+    response.status(204).send();
+  };
+
+  const logoutAll: RequestHandler = async (request, response) => {
+    const token = request.cookies?.[REFRESH_TOKEN_COOKIE_NAME];
+    if (typeof token === "string" && token.length > 0) {
+      await authService.logoutAll(token);
+    }
+
+    response.clearCookie(REFRESH_TOKEN_COOKIE_NAME, refreshCookieOptions);
+    response.status(204).send();
+  };
+
+  const forgotPassword: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<ForgotPasswordInput>(request);
+    await authService.forgotPassword(input);
+    response.status(200).json({
+      message: "If an account exists for this email, password reset instructions will be sent.",
+    });
+  };
+
+  const resetPassword: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<ResetPasswordInput>(request);
+    await authService.resetPassword(input);
+    response.status(204).send();
+  };
+
   const verifyEmail: RequestHandler = async (request, response) => {
     const input = getValidatedBody<VerifyEmailInput>(request);
     await authService.verifyEmail(input);
@@ -64,6 +108,10 @@ export function createAuthController(authService: AuthService): AuthController {
     register,
     login,
     refresh,
+    logout,
+    logoutAll,
+    forgotPassword,
+    resetPassword,
     verifyEmail,
   };
 }

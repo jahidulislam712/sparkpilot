@@ -99,6 +99,16 @@
 - Stored hashed opaque refresh tokens and rotated token families in locked database transactions.
 - Set refresh tokens in Secure, HttpOnly, SameSite cookies; reused tokens revoke their family.
 
+## P4-05: Logout
+
+- Added idempotent logout endpoints that revoke the current refresh-token family or all user sessions.
+- Cleared the refresh cookie on logout and widened its path to cover auth routes.
+
+## P4-06: Password reset
+
+- Added one-hour, single-use reset tokens stored hashed; successful resets update the password and revoke refresh sessions atomically.
+- Added generic forgot-password responses, a Mailpit-backed integration flow, and standard action-button emails linking to verification and reset routes.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

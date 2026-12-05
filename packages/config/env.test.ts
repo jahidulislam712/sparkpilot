@@ -34,6 +34,7 @@ describe("parseEnv", () => {
     expect(env.POSTGRES_PORT).toBe(15432);
     expect(env.SMTP_PORT).toBe(1025);
     expect(env.SMTP_SECURE).toBe(false);
+    expect(env.WEB_APP_URL).toBe("http://localhost:3000");
     expect(env.TEST_DATABASE_URL).toBe("postgresql://test:test@localhost:5432/test");
     expect(env.RATE_LIMIT_POINTS).toBe(75);
     expect(env.RATE_LIMIT_DURATION_SECONDS).toBe(60);
@@ -47,6 +48,15 @@ describe("parseEnv", () => {
         DATABASE_URL: "postgresql://test:test@localhost:5432/test",
         NODE_ENV: "invalid",
         API_PORT: "not-a-port",
+      }),
+    ).toThrow("Invalid environment configuration");
+  });
+
+  it("rejects a frontend URL that does not use HTTP or HTTPS", () => {
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        WEB_APP_URL: "ftp://app.example.test",
       }),
     ).toThrow("Invalid environment configuration");
   });

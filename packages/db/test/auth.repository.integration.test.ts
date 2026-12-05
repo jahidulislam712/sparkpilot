@@ -7,6 +7,7 @@ import {
   createAuthRepository,
   createDatabaseClient,
   DuplicateEmailError,
+  InvalidPasswordResetTokenError,
   type RegisterAccountInput,
 } from "../src/index.js";
 
@@ -170,5 +171,132 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
       revokedAt: null,
     }).all();
     expect(activeFamilyTokens).toHaveLength(0);
+  });
+
+  it("revokes one session family or all user sessions and blocks further refresh", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({
+      emailVerifiedAt: new Date(),
+    });
+
+    const expiresAt = new Date(Date.now() + 60_000);
+    const sessions = [
+      {
+        familyId: randomUUID(),
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+      },
+      {
+        familyId: randomUUID(),
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+      },
+      {
+        familyId: randomUUID(),
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+      },
+    ];
+    for (const session of sessions) {
+      expect(
+        await repository.createLoginSession({
+          userId: account.user.id,
+          ...session,
+          expiresAt,
+        }),
+      ).toBe(true);
+    }
+
+    await repository.revokeRefreshTokenFamily(sessions[0]!.tokenHash);
+    await repository.revokeAllRefreshTokens(sessions[1]!.tokenHash);
+
+    for (const session of sessions) {
+      expect(
+        await repository.rotateRefreshToken({
+          tokenHash: session.tokenHash,
+          replacementTokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+          replacementExpiresAt: expiresAt,
+        }),
+      ).toEqual({ status: "invalid" });
+    }
+  });
+
+  it("consumes password reset tokens atomically and revokes refresh sessions", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+    const tokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const refreshTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const expiresAt = new Date(Date.now() + 60_000);
+
+    expect(
+      await repository.createPasswordResetToken({
+        email: input.email,
+        tokenHash,
+        expiresAt,
+      }),
+    ).toBe(true);
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({
+      emailVerifiedAt: new Date(),
+    });
+    expect(
+      await repository.createLoginSession({
+        userId: account.user.id,
+        familyId: randomUUID(),
+        tokenHash: refreshTokenHash,
+        expiresAt,
+      }),
+    ).toBe(true);
+
+    await repository.consumePasswordResetToken({
+      tokenHash,
+      passwordHash: "updated-password-hash",
+    });
+
+    const user = await db.orm.public.User.whereUnique({ id: account.user.id })
+      .select("passwordHash")
+      .first();
+    const resetToken = await db.orm.public.EmailToken.whereUnique({ tokenHash })
+      .select("type", "usedAt")
+      .first();
+    const activeRefreshTokens = await db.orm.public.RefreshToken.where({
+      userId: account.user.id,
+      revokedAt: null,
+    }).all();
+
+    expect(user?.passwordHash).toBe("updated-password-hash");
+    expect(resetToken).toMatchObject({ type: "RESET_PASSWORD", usedAt: expect.any(Date) });
+    expect(activeRefreshTokens).toHaveLength(0);
+    expect(
+      await repository.rotateRefreshToken({
+        tokenHash: refreshTokenHash,
+        replacementTokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        replacementExpiresAt: expiresAt,
+      }),
+    ).toEqual({ status: "invalid" });
+    await expect(
+      repository.consumePasswordResetToken({
+        tokenHash,
+        passwordHash: "another-password-hash",
+      }),
+    ).rejects.toBeInstanceOf(InvalidPasswordResetTokenError);
+
+    const expiredTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    expect(
+      await repository.createPasswordResetToken({
+        email: input.email,
+        tokenHash: expiredTokenHash,
+        expiresAt: new Date(Date.now() - 1),
+      }),
+    ).toBe(true);
+    await expect(
+      repository.consumePasswordResetToken({
+        tokenHash: expiredTokenHash,
+        passwordHash: "expired-token-password-hash",
+      }),
+    ).rejects.toBeInstanceOf(InvalidPasswordResetTokenError);
   });
 });

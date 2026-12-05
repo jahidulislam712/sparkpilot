@@ -38,6 +38,17 @@ export interface RotateRefreshTokenInput {
   replacementExpiresAt: Date;
 }
 
+export interface CreatePasswordResetTokenInput {
+  email: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
+export interface ConsumePasswordResetTokenInput {
+  tokenHash: string;
+  passwordHash: string;
+}
+
 export type RefreshTokenRotationResult =
   | { status: "rotated"; userId: string }
   | { status: "reused" }
@@ -63,6 +74,13 @@ export class UsedEmailVerificationTokenError extends Error {
   constructor() {
     super("Email verification token has already been used");
     this.name = "UsedEmailVerificationTokenError";
+  }
+}
+
+export class InvalidPasswordResetTokenError extends Error {
+  constructor() {
+    super("Password reset token is invalid, expired, or already used");
+    this.name = "InvalidPasswordResetTokenError";
   }
 }
 
@@ -99,6 +117,10 @@ export interface AuthRepository {
   findUserByEmail(email: string): Promise<UserWithPasswordHash | null>;
   createLoginSession(input: CreateLoginSessionInput): Promise<boolean>;
   rotateRefreshToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRotationResult>;
+  revokeRefreshTokenFamily(tokenHash: string): Promise<void>;
+  revokeAllRefreshTokens(tokenHash: string): Promise<void>;
+  createPasswordResetToken(input: CreatePasswordResetTokenInput): Promise<boolean>;
+  consumePasswordResetToken(input: ConsumePasswordResetTokenInput): Promise<void>;
   consumeEmailVerificationToken(tokenHash: string): Promise<void>;
 }
 
@@ -231,6 +253,92 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
         });
 
         return { status: "rotated", userId: token.userId };
+      });
+    },
+
+    async revokeRefreshTokenFamily(tokenHash) {
+      await db.transaction(async (tx) => {
+        const token = await tx.orm.public.RefreshToken.whereUnique({ tokenHash })
+          .select("familyId")
+          .forUpdate()
+          .first();
+        if (!token) {
+          return;
+        }
+
+        await tx.orm.public.RefreshToken.where({
+          familyId: token.familyId,
+          revokedAt: null,
+        }).updateAll({ revokedAt: new Date() });
+      });
+    },
+
+    async revokeAllRefreshTokens(tokenHash) {
+      await db.transaction(async (tx) => {
+        const token = await tx.orm.public.RefreshToken.whereUnique({ tokenHash })
+          .select("userId")
+          .forUpdate()
+          .first();
+        if (!token) {
+          return;
+        }
+
+        await tx.orm.public.RefreshToken.where({
+          userId: token.userId,
+          revokedAt: null,
+        }).updateAll({ revokedAt: new Date() });
+      });
+    },
+
+    async createPasswordResetToken(input) {
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User.whereUnique({ email: input.email })
+          .select("id")
+          .first();
+        if (!user) {
+          return false;
+        }
+
+        await tx.orm.public.EmailToken.where({
+          userId: user.id,
+          type: "RESET_PASSWORD",
+          usedAt: null,
+        }).updateAll({ usedAt: new Date() });
+        await tx.orm.public.EmailToken.create({
+          userId: user.id,
+          type: "RESET_PASSWORD",
+          tokenHash: input.tokenHash,
+          expiresAt: input.expiresAt,
+        });
+        return true;
+      });
+    },
+
+    async consumePasswordResetToken(input) {
+      await db.transaction(async (tx) => {
+        const token = await tx.orm.public.EmailToken.whereUnique({ tokenHash: input.tokenHash })
+          .select("id", "userId", "type", "expiresAt", "usedAt")
+          .forUpdate()
+          .first();
+
+        if (
+          !token ||
+          token.type !== "RESET_PASSWORD" ||
+          token.usedAt ||
+          token.expiresAt.getTime() <= Date.now()
+        ) {
+          throw new InvalidPasswordResetTokenError();
+        }
+
+        const now = new Date();
+        await tx.orm.public.EmailToken.whereUnique({ id: token.id }).update({ usedAt: now });
+        await tx.orm.public.User.whereUnique({ id: token.userId }).update({
+          passwordHash: input.passwordHash,
+        });
+        await tx.orm.public.RefreshToken.where({
+          userId: token.userId,
+          revokedAt: null,
+        }).updateAll({ revokedAt: now });
       });
     },
 

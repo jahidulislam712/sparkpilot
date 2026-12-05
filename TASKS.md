@@ -166,11 +166,11 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** replay revokes family.
 
 ### P4-05 Logout
-- [ ] `POST /auth/logout`, `POST /auth/logout-all`
+- [x] `POST /auth/logout`, `POST /auth/logout-all`
 **Done:** revoked tokens cannot refresh.
 
 ### P4-06 Password reset
-- [ ] `forgot-password` (always 200), `reset-password` (revokes all refresh tokens)
+- [x] `forgot-password` (always 200), `reset-password` (revokes all refresh tokens)
 **Test:** full flow via Mailpit.
 
 ### P4-07 Profile and `authenticate` middleware

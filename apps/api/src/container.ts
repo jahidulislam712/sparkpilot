@@ -52,6 +52,7 @@ export function createServices(
         ttlMinutes: config.ACCESS_TOKEN_TTL_MINUTES,
       },
       refreshTokenDays: config.REFRESH_TOKEN_DAYS,
+      webAppUrl: config.WEB_APP_URL,
     });
 
   // const conversations = overrides.conversations ?? createConversationService({ database, billing });

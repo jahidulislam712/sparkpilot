@@ -66,6 +66,12 @@ const envSchema = z
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     STRIPE_PRICE_ID: z.string().optional(),
     SENTRY_DSN: optionalUrl,
+    WEB_APP_URL: z
+      .url()
+      .refine((value) => ["http:", "https:"].includes(new URL(value).protocol), {
+        message: "Must use HTTP or HTTPS",
+      })
+      .default("http://localhost:3000"),
     NEXT_PUBLIC_API_URL: optionalUrl,
     NEXT_PUBLIC_WIDGET_URL: optionalUrl,
   })
