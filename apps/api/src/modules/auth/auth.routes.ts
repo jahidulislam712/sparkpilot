@@ -1,8 +1,8 @@
 import { Router } from "express";
 // import { loginSchema, registerSchema } from "@sparkpilot/shared";
 
-import type { AuthController } from "./auth.controller";
-import { validate } from "../../middleware/validate";
+import type { AuthController } from "./auth.controller.js";
+import { validate } from "../../middleware/validate.js";
 import { loginSchema, registerSchema } from "@sparkpilot/shared";
 
 export function createAuthRouter(controller: AuthController): Router {

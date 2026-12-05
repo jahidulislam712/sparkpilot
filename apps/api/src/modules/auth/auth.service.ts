@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
-import { hashPassword, verifyPassword } from "./password";
-import { AppError } from "../../errors/AppError";
+import { hashPassword, verifyPassword } from "./password.js";
+import { AppError } from "../../errors/AppError.js";
 import { DuplicateEmailError, type AuthRepository, type RegisteredAccount } from "@sparkpilot/db";
 import type { LoginInput, RegisterInput } from "@sparkpilot/shared";
 

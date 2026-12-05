@@ -1,3 +1,3 @@
-export * from "./pagination";
-export * from "./auth.schema";
-export * from "./membership.schema";
+export * from "./pagination.js";
+export * from "./auth.schema.js";
+export * from "./membership.schema.js";

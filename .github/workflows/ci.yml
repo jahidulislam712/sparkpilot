@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DATABASE_URL: postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot_test
-      TEST_DATABASE_URL: postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot_test
+      DATABASE_URL: postgresql://sparkpilot:sparkpilot@localhost:5433/sparkpilot_test
+      TEST_DATABASE_URL: postgresql://sparkpilot:sparkpilot@localhost:5433/sparkpilot_test
     services:
       postgres:
         image: pgvector/pgvector:0.8.2-pg18
@@ -31,7 +31,7 @@ jobs:
           POSTGRES_PASSWORD: sparkpilot
           POSTGRES_DB: sparkpilot_test
         ports:
-          - 5432:5432
+          - 5433:5432
         options: >-
           --health-cmd "pg_isready -U sparkpilot -d sparkpilot_test"
           --health-interval 5s
@@ -90,7 +90,25 @@ jobs:
         with:
           context: .
           file: apps/api/Dockerfile
+          tags: sparkpilot-api:ci
+          load: true
           push: false
+
+      - name: Smoke test API image
+        run: |
+          docker run --detach --name sparkpilot-api \
+            --publish 127.0.0.1:13000:3000 \
+            --env DATABASE_URL=postgresql://sparkpilot:sparkpilot@127.0.0.1:5432/sparkpilot \
+            --env JWT_SECRET=local-smoke-only-secret-with-at-least-32-chars \
+            sparkpilot-api:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:13000/health/live; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs sparkpilot-api
+          exit 1
 
       - name: Build web image
         uses: docker/build-push-action@v7.4.0

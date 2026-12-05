@@ -46,6 +46,8 @@
 - Added SHA-tagged GHCR publishing, Trivy scans, deploy-hook delivery, and API smoke testing.
 - Upgraded Alpine packages during API and web runtime image builds.
 - Added production environment secrets and a dry-run deployment fallback.
+- Compiled config and shared workspace packages before building the API runtime image.
+- Added API image smoke coverage to CI and supplied required runtime variables to deploy smoke tests.
 
 ## P3-01: API middleware chain
 
