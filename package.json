@@ -23,7 +23,12 @@
     "db:migrate": "pnpm --filter @sparkpilot/db db:migrate",
     "db:migrate:show": "pnpm --filter @sparkpilot/db db:migrate:show",
     "db:migrate:check": "pnpm --filter @sparkpilot/db db:migrate:check",
-    "db:status": "pnpm --filter @sparkpilot/db db:status"
+    "db:status": "pnpm --filter @sparkpilot/db db:status",
+    "docker:build:api": "docker build --network host -f apps/api/Dockerfile -t sparkpilot-api:local .",
+    "docker:build:web": "docker build --network host -f apps/web/Dockerfile -t sparkpilot-web:local .",
+    "smoke:api": "pnpm docker:build:api && bash scripts/smoke-api.sh sparkpilot-api:local",
+    "scan:api": "pnpm docker:build:api && docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:latest image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 sparkpilot-api:local",
+    "scan:web": "pnpm docker:build:web && docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:latest image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 sparkpilot-web:local"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
