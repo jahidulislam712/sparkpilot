@@ -114,6 +114,11 @@
 - Added bearer-token authentication with typed request identity and protected profile endpoints.
 - Added profile name updates and verified password changes with atomic refresh-session revocation.
 
+## P5-01: Permission map
+
+- Added shared permission identifiers and role-to-permission matrix; owners hold full access, admins cannot delete organizations or manage billing.
+- Added table-driven role matrix tests and a database contract check for shared `MemberRole` values.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

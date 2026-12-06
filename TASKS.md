@@ -182,7 +182,7 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 5: Tenancy and authorization
 
 ### P5-01 Permission map
-- [ ] In `packages/shared`: roles, permissions, role→permission matrix, `can(role, permission)`
+- [x] In `packages/shared`: roles, permissions, role→permission matrix, `can(role, permission)`
 **Test:** table-driven matrix test.
 
 ### P5-02 `loadOrg` and `requirePermission`
