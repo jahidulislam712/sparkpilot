@@ -154,27 +154,27 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** duplicate email; rollback on failure.
 
 ### P4-02 Email sender and verification
-- [ ] Mailer with `EMAIL_MODE=smtp|console`; random token stored as SHA-256 hash with expiry; `POST /auth/verify-email`; single use
+- [x] Mailer with `EMAIL_MODE=smtp|console`; random token stored as SHA-256 hash with expiry; `POST /auth/verify-email`; single use
 **Test:** expired and reused tokens fail.
 
 ### P4-03 Login and access token
-- [ ] `POST /auth/login` (verify password, block unverified/disabled users), 15-minute access JWT via `jose`, update `lastLoginAt`
+- [x] `POST /auth/login` (verify password, block unverified/disabled users), 15-minute access JWT via `jose`, update `lastLoginAt`
 **Test:** wrong password and tampered token → 401.
 
 ### P4-04 Refresh rotation and reuse detection
-- [ ] Opaque refresh token in httpOnly+Secure+SameSite cookie, stored hashed with `familyId`; `POST /auth/refresh` rotates it; reuse of a used token revokes the family
+- [x] Opaque refresh token in httpOnly+Secure+SameSite cookie, stored hashed with `familyId`; `POST /auth/refresh` rotates it; reuse of a used token revokes the family
 **Test:** replay revokes family.
 
 ### P4-05 Logout
-- [ ] `POST /auth/logout`, `POST /auth/logout-all`
+- [x] `POST /auth/logout`, `POST /auth/logout-all`
 **Done:** revoked tokens cannot refresh.
 
 ### P4-06 Password reset
-- [ ] `forgot-password` (always 200), `reset-password` (revokes all refresh tokens)
+- [x] `forgot-password` (always 200), `reset-password` (revokes all refresh tokens)
 **Test:** full flow via Mailpit.
 
 ### P4-07 Profile and `authenticate` middleware
-- [ ] `GET/PATCH /auth/me`, `POST /auth/change-password`; `authenticate` attaches typed `req.auth`
+- [x] `GET/PATCH /auth/me`, `POST /auth/change-password`; `authenticate` attaches typed `req.auth`
 **Test:** 401 without/with bad token, 200 with valid.
 
 ---

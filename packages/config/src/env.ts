@@ -35,7 +35,15 @@ const envSchema = z
     EMAIL_MODE: z.enum(["smtp", "console"]).default("console"),
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: optionalPort,
-    SMTP_SECURE: z.enum(["true", "false"]).optional(),
+    SMTP_SECURE: z
+      .preprocess(
+        (value) => (value === "" ? undefined : value),
+        z
+          .enum(["true", "false"])
+          .transform((value) => value === "true")
+          .optional(),
+      )
+      .default(false),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
     SMTP_FROM: z.string().optional(),
@@ -58,6 +66,12 @@ const envSchema = z
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     STRIPE_PRICE_ID: z.string().optional(),
     SENTRY_DSN: optionalUrl,
+    WEB_APP_URL: z
+      .url()
+      .refine((value) => ["http:", "https:"].includes(new URL(value).protocol), {
+        message: "Must use HTTP or HTTPS",
+      })
+      .default("http://localhost:3000"),
     NEXT_PUBLIC_API_URL: optionalUrl,
     NEXT_PUBLIC_WIDGET_URL: optionalUrl,
   })
@@ -68,6 +82,13 @@ const envSchema = z
           code: "custom",
           path: ["JWT_SECRET"],
           message: "Required in production",
+        });
+      }
+      if (value.EMAIL_MODE === "console") {
+        context.addIssue({
+          code: "custom",
+          path: ["EMAIL_MODE"],
+          message: "SMTP email mode is required in production",
         });
       }
     }
