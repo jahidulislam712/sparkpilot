@@ -53,8 +53,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6.1.1
-        with:
-          version: 12.6.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.1.0
@@ -103,27 +101,42 @@ jobs:
           tags: sparkpilot-api:ci
           load: true
           push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build Web image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          tags: sparkpilot-web:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
 
       - name: Smoke test API image
-        run: |
-          docker run --detach --name sparkpilot-api \
-            --publish 127.0.0.1:13000:3000 \
-            --env DATABASE_URL=postgresql://sparkpilot:sparkpilot@127.0.0.1:5432/sparkpilot \
-            --env JWT_SECRET=local-smoke-only-secret-with-at-least-32-chars \
-            --env EMAIL_MODE=smtp \
-            --env SMTP_HOST=127.0.0.1 \
-            --env SMTP_PORT=1025 \
-            --env SMTP_SECURE=false \
-            --env SMTP_FROM=no-reply@sparkpilot.local \
-            sparkpilot-api:ci
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:13000/health/live; then
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs sparkpilot-api
-          exit 1
+        run: bash scripts/smoke-api.sh sparkpilot-api:ci
+
+      - name: Scan API Image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: sparkpilot-api:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Scan Web Image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: sparkpilot-web:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
 
       - name: Build web image
         uses: docker/build-push-action@v7.4.0

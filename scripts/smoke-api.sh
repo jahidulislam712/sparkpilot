@@ -79,7 +79,11 @@ wait_for "database accepts connections" \
 docker run --detach --name "$api" --network "$network" \
   --publish "127.0.0.1:${port}:3000" \
   --env "DATABASE_URL=postgresql://sparkpilot:sparkpilot@${db}:5432/sparkpilot" \
-  --env JWT_SECRET=local-smoke-only-secret-with-at-least-32-chars \
+  --env EMAIL_MODE=smtp \
+  --env SMTP_HOST=127.0.0.1 \
+  --env SMTP_PORT=1025 \
+  --env SMTP_SECURE=false \
+  --env SMTP_FROM=no-reply@sparkpilot.local \
   "$image" >/dev/null
 
 # 3. Liveness (process is up) and readiness (database reachable).
