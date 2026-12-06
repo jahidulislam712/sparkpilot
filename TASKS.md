@@ -191,7 +191,7 @@ Goal: empty workspace every later chunk plugs into.
 **Done:** user A cannot reach org B even with a valid token.
 
 ### P5-03 Organization endpoints
-- [ ] Create, list mine, get, update name/slug
+- [x] Create, list mine, get, update name/slug
 **Test:** isolation + permission tests.
 
 ### P5-04 Invitations

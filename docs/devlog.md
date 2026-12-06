@@ -124,6 +124,11 @@
 - Added organization membership loading that hides non-member, suspended, and soft-deleted organizations.
 - Added typed `req.org`, permission guards, guarded route registration, and tenant-isolation coverage.
 
+## P5-03: Organization endpoints
+
+- Added create/list/get/update endpoints; creation assigns authenticated user as owner and lists exclude inactive organizations.
+- Added slug validation and conflict handling, plus repository integration and tenant permission tests.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

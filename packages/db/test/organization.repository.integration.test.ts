@@ -1,0 +1,130 @@
+import { randomUUID } from "node:crypto";
+
+import { env } from "@sparkpilot/config/env";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+
+import {
+  createAuthRepository,
+  createDatabaseClient,
+  createOrganizationRepository,
+  DuplicateOrganizationSlugError,
+  type RegisterAccountInput,
+} from "../src/index.js";
+
+const databaseUrl = env.TEST_DATABASE_URL;
+const database = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+const created: Array<{ email: string; organizationSlug: string }> = [];
+
+function getTestDatabase() {
+  if (!database) {
+    throw new Error("TEST_DATABASE_URL is required for organization integration tests");
+  }
+  return database;
+}
+
+function createInput(suffix: string): RegisterAccountInput {
+  return {
+    email: `organization-${suffix}@example.test`,
+    name: "Organization Test",
+    passwordHash: "$argon2id$test-hash",
+    organizationName: "Organization Test",
+    organizationSlug: `organization-${suffix}`,
+    emailVerificationTokenHash: `verification-${suffix}`,
+    emailVerificationExpiresAt: new Date(Date.now() + 60_000),
+  };
+}
+
+async function removeCreatedRecords(): Promise<void> {
+  if (!database) {
+    return;
+  }
+  const records = created.splice(0);
+  for (const email of new Set(records.map((record) => record.email))) {
+    await database.orm.public.User.where({ email }).deleteAll();
+  }
+  for (const slug of new Set(records.map((record) => record.organizationSlug))) {
+    await database.orm.public.Organization.where({ slug }).deleteAll();
+  }
+}
+
+afterEach(removeCreatedRecords);
+afterAll(async () => database?.close());
+
+describe.skipIf(!databaseUrl)("organization repository", () => {
+  it("creates owner membership, lists only active memberships, and updates organization", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const account = await createAuthRepository(db).register(input);
+    const repository = createOrganizationRepository(db);
+    const createdSlug = `new-${randomUUID()}`;
+    const updatedSlug = `updated-${randomUUID()}`;
+    created.push({ email: input.email, organizationSlug: createdSlug });
+    created.push({ email: input.email, organizationSlug: updatedSlug });
+
+    const newOrganization = await repository.createOrganization({
+      userId: account.user.id,
+      name: "New Organization",
+      slug: createdSlug,
+    });
+    const membership = await db.orm.public.Membership.where({
+      userId: account.user.id,
+      organizationId: newOrganization.id,
+    })
+      .select("role")
+      .first();
+    expect(membership?.role).toBe("OWNER");
+    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([
+      { ...newOrganization, role: "OWNER" },
+      {
+        ...account.organization,
+        role: "OWNER",
+      },
+    ]);
+    await expect(repository.listOrganizationsForUser(randomUUID())).resolves.toEqual([]);
+
+    const updatedOrganization = await repository.updateOrganization(newOrganization.id, {
+      name: "Updated Organization",
+      slug: updatedSlug,
+    });
+    expect(updatedOrganization).toEqual({
+      id: newOrganization.id,
+      name: "Updated Organization",
+      slug: updatedSlug,
+    });
+    await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toEqual(
+      updatedOrganization,
+    );
+    await expect(
+      repository.updateOrganization(newOrganization.id, { slug: input.organizationSlug }),
+    ).rejects.toBeInstanceOf(DuplicateOrganizationSlugError);
+
+    await expect(
+      repository.createOrganization({
+        userId: account.user.id,
+        name: "Duplicate Slug",
+        slug: input.organizationSlug,
+      }),
+    ).rejects.toBeInstanceOf(DuplicateOrganizationSlugError);
+
+    await db.orm.public.Organization.whereUnique({ id: newOrganization.id }).update({
+      status: "SUSPENDED",
+    });
+    await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toBeNull();
+    await expect(
+      repository.updateOrganization(newOrganization.id, { name: "Unavailable" }),
+    ).resolves.toBeNull();
+    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([
+      { ...account.organization, role: "OWNER" },
+    ]);
+
+    await db.orm.public.Organization.whereUnique({ id: newOrganization.id }).update({
+      status: "ACTIVE",
+      deletedAt: new Date(),
+    });
+    await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toBeNull();
+    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([
+      { ...account.organization, role: "OWNER" },
+    ]);
+  });
+});

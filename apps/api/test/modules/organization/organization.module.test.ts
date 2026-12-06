@@ -5,10 +5,13 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../../src/app.js";
 import { createAuthenticate } from "../../../src/middleware/authenticate.js";
+import { createOrganizationController } from "../../../src/modules/organization/organization.controller.js";
 import {
   createOrganizationModule,
   type OrganizationRouteDefinition,
 } from "../../../src/modules/organization/organization.module.js";
+import { createOrganizationRoutes } from "../../../src/modules/organization/organization.routes.js";
+import type { OrganizationService } from "../../../src/modules/organization/organization.service.js";
 import type { AuthService } from "../../../src/modules/auth/auth.service.js";
 import { createAccessToken } from "../../../src/modules/auth/access-token.js";
 
@@ -92,6 +95,39 @@ function createApplication(
 afterAll(() => database.close());
 
 describe("organization route guards", () => {
+  it("registers every production organization route with its required guards", () => {
+    const organizationService: OrganizationService = {
+      create: vi.fn(),
+      listMine: vi.fn(),
+      get: vi.fn(),
+      update: vi.fn(),
+    };
+    const organizationModule = createOrganizationModule({
+      accessRepository: {
+        findActiveOrganizationAccess: vi.fn(),
+      },
+      authenticate: createAuthenticate(secret),
+      ...createOrganizationRoutes(createOrganizationController(organizationService)),
+    });
+
+    expect(organizationModule.routeInventory).toEqual([
+      { method: "get", path: "/", guards: ["authenticate"] },
+      { method: "post", path: "/", guards: ["authenticate"] },
+      {
+        method: "get",
+        path: "/:orgId",
+        permission: Permission.ORGANIZATION_READ,
+        guards: ["authenticate", "loadOrg", "requirePermission"],
+      },
+      {
+        method: "patch",
+        path: "/:orgId",
+        permission: Permission.ORGANIZATION_UPDATE,
+        guards: ["authenticate", "loadOrg", "requirePermission"],
+      },
+    ]);
+  });
+
   it("records auth, organization, and permission guards for every mounted route", () => {
     const { routeInventory } = createApplication();
 
