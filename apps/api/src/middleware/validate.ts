@@ -72,3 +72,11 @@ export function getValidatedBody<T>(request: Request): T {
   }
   return body as T;
 }
+
+export function getValidatedParams<T>(request: Request): T {
+  const params = request.validated?.params;
+  if (params === undefined) {
+    throw new Error("Validated request params are missing");
+  }
+  return params as T;
+}

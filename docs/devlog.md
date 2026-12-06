@@ -119,6 +119,11 @@
 - Added shared permission identifiers and role-to-permission matrix; owners hold full access, admins cannot delete organizations or manage billing.
 - Added table-driven role matrix tests and a database contract check for shared `MemberRole` values.
 
+## P5-02: Organization authorization
+
+- Added organization membership loading that hides non-member, suspended, and soft-deleted organizations.
+- Added typed `req.org`, permission guards, guarded route registration, and tenant-isolation coverage.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

@@ -186,8 +186,8 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** table-driven matrix test.
 
 ### P5-02 `loadOrg` and `requirePermission`
-- [ ] `/orgs/:orgId/...` routes: verify membership, attach `req.org` + role, reject soft-deleted or suspended orgs; `requirePermission('x:y')`
-- [ ] Route-inventory test: every mounted route declares its guard
+- [x] `/orgs/:orgId/...` routes: verify membership, attach `req.org` + role, reject soft-deleted or suspended orgs; `requirePermission('x:y')`
+- [x] Route-inventory test: every mounted route declares its guard
 **Done:** user A cannot reach org B even with a valid token.
 
 ### P5-03 Organization endpoints

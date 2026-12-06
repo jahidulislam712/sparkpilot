@@ -1,23 +1,17 @@
-import { createAuthRepository, type DatabaseClient } from "@sparkpilot/db";
+import {
+  createAuthRepository,
+  createOrganizationAccessRepository,
+  type DatabaseClient,
+  type OrganizationAccessRepository,
+} from "@sparkpilot/db";
 import type { Env } from "@sparkpilot/config/env";
 
 import { createAuthService, type AuthService } from "./modules/auth/auth.service.js";
 import { createMailer } from "./infrastructure/mailer.js";
 
-// import {
-//   createBillingService,
-//   type BillingService,
-// } from "./modules/billing/billing.service.js";
-
-// import {
-//   createConversationService,
-//   type ConversationService,
-// } from "./modules/conversation/conversation.service.js";
-
 export interface Services {
   auth: AuthService;
-  // billing: BillingService;
-  // conversations: ConversationService;
+  organizationAccessRepository: OrganizationAccessRepository;
 }
 
 export function createServices(
@@ -25,9 +19,8 @@ export function createServices(
   config: Env,
   overrides: Partial<Services> = {},
 ): Services {
-  // const billing = overrides.billing ?? createBillingService(database);
-
   const authRepository = createAuthRepository(database);
+  const organizationAccessRepository = createOrganizationAccessRepository(database);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -55,11 +48,9 @@ export function createServices(
       webAppUrl: config.WEB_APP_URL,
     });
 
-  // const conversations = overrides.conversations ?? createConversationService({ database, billing });
-
   return {
     auth,
-    // billing,
-    // conversations,
+    organizationAccessRepository:
+      overrides.organizationAccessRepository ?? organizationAccessRepository,
   };
 }
