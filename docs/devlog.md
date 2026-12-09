@@ -123,12 +123,17 @@
 
 - Added organization membership loading that hides non-member, suspended, and soft-deleted organizations.
 - Added typed `req.org`, permission guards, guarded route registration, and tenant-isolation coverage.
+- Completed shared guard factory and organization route wiring for collection and tenant organization endpoints.
 
 ## P5-03: Organization endpoints
 
 - Added create/list/get/update endpoints; creation assigns authenticated user as owner and lists exclude inactive organizations.
 - Added slug validation and conflict handling, plus repository integration and tenant permission tests.
-- Completed shared guard factory and organization route wiring for collection and tenant organization endpoints.
+
+## P5-04: Organization invitations
+
+- Added permission-guarded invitation create/list/revoke endpoints and authenticated acceptance with verified-email matching.
+- Added SHA-256 token storage, seven-day expiry, reusable email template, and end-to-end Mailpit coverage.
 
 ## Database integration test execution
 

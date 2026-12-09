@@ -1,6 +1,7 @@
 import {
   createAuthRepository,
   createOrganizationAccessRepository,
+  createOrganizationInvitationRepository,
   createOrganizationRepository,
   type DatabaseClient,
   type OrganizationAccessRepository,
@@ -10,6 +11,10 @@ import type { Env } from "@sparkpilot/config/env";
 import { createAuthService, type AuthService } from "./modules/auth/auth.service.js";
 import { createMailer } from "./infrastructure/mailer.js";
 import {
+  createInvitationService,
+  type InvitationService,
+} from "./modules/organization-invitation/invitation.service.js";
+import {
   createOrganizationService,
   type OrganizationService,
 } from "./modules/organization/organization.service.js";
@@ -18,6 +23,7 @@ export interface Services {
   auth: AuthService;
   organizationAccessRepository: OrganizationAccessRepository;
   organization: OrganizationService;
+  invitation: InvitationService;
 }
 
 export function createServices(
@@ -28,6 +34,7 @@ export function createServices(
   const authRepository = createAuthRepository(database);
   const organizationAccessRepository = createOrganizationAccessRepository(database);
   const organizationRepository = createOrganizationRepository(database);
+  const organizationInvitationRepository = createOrganizationInvitationRepository(database);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -57,10 +64,18 @@ export function createServices(
     });
 
   const organization = overrides.organization ?? createOrganizationService(organizationRepository);
+  const invitation =
+    overrides.invitation ??
+    createInvitationService({
+      repository: organizationInvitationRepository,
+      mailer,
+      webAppUrl: config.WEB_APP_URL,
+    });
 
   return {
     auth,
     organization,
+    invitation,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

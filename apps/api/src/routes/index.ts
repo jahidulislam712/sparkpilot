@@ -9,6 +9,6 @@ export function createApiRouter(services: Services, guards: Guards): Router {
   const router = Router();
 
   router.use("/auth", createAuthModule(services.auth, guards.authenticate));
-  router.use("/orgs", createOrganizationModule(services.organization, guards));
+  router.use("/orgs", createOrganizationModule(services.organization, services.invitation, guards));
   return router;
 }

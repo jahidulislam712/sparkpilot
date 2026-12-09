@@ -1,10 +1,13 @@
 import { Router, type RequestHandler } from "express";
 import type { OrganizationController } from "./organization.controller.js";
 import {
+  acceptOrganizationInvitationSchema,
   createOrganizationSchema,
+  createOrganizationInvitationSchema,
   organizationParamsSchema,
-  updateOrganizationSchema,
+  organizationInvitationParamsSchema,
   Permission,
+  updateOrganizationSchema,
 } from "@sparkpilot/shared";
 import { validate } from "../../middleware/validate.js";
 
@@ -27,6 +30,39 @@ export function createOrganizationRouter(
     guards.authenticate,
     validate({ body: createOrganizationSchema }),
     controller.create,
+  );
+
+  router.post(
+    "/invitations/accept",
+    guards.authenticate,
+    validate({ body: acceptOrganizationInvitationSchema }),
+    controller.acceptInvitation,
+  );
+
+  router.post(
+    "/:orgId/invitations",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_INVITE),
+    validate({ body: createOrganizationInvitationSchema }),
+    controller.createInvitation,
+  );
+  router.get(
+    "/:orgId/invitations",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_READ),
+    controller.listInvitations,
+  );
+  router.delete(
+    "/:orgId/invitations/:invitationId",
+    guards.authenticate,
+    validate({ params: organizationInvitationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_INVITE),
+    controller.revokeInvitation,
   );
 
   router.get(

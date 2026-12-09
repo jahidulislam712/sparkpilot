@@ -195,7 +195,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** isolation + permission tests.
 
 ### P5-04 Invitations
-- [ ] Invite by email (hashed expiring token), accept, revoke, list pending
+- [x] Invite by email (hashed expiring token), accept, revoke, list pending
 **Test:** flow via Mailpit.
 
 ### P5-05 Member management

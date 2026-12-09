@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { MemberRole } from "./membership.schema.js";
+import { MemberRole, type MemberRole as MemberRoleType } from "./membership.schema.js";
 
 export const organizationParamsSchema = z
   .object({
@@ -45,5 +45,44 @@ export interface OrganizationResource {
 }
 
 export interface OrganizationMembershipResource extends OrganizationResource {
-  role: MemberRole;
+  role: MemberRoleType;
+}
+
+export const createOrganizationInvitationSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+    role: z.enum([MemberRole.ADMIN, MemberRole.AGENT, MemberRole.VIEWER]),
+  })
+  .strict();
+
+export type CreateOrganizationInvitationInput = z.output<typeof createOrganizationInvitationSchema>;
+
+export const acceptOrganizationInvitationSchema = z
+  .object({
+    token: z.string().trim().min(1).max(256),
+  })
+  .strict();
+
+export type AcceptOrganizationInvitationInput = z.output<typeof acceptOrganizationInvitationSchema>;
+
+export const organizationInvitationParamsSchema = z
+  .object({
+    orgId: z.string().trim().min(1).max(128),
+    invitationId: z.string().trim().min(1).max(128),
+  })
+  .loose();
+
+export type OrganizationInvitationParams = z.output<typeof organizationInvitationParamsSchema>;
+
+export interface OrganizationInvitationResource {
+  id: string;
+  email: string;
+  role: MemberRoleType;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface AcceptOrganizationInvitationResult {
+  organizationId: string;
+  role: MemberRoleType;
 }

@@ -1,9 +1,16 @@
 import type { Request, RequestHandler } from "express";
 
-import type { CreateOrganizationInput, UpdateOrganizationInput } from "@sparkpilot/shared";
+import type {
+  AcceptOrganizationInvitationInput,
+  CreateOrganizationInput,
+  CreateOrganizationInvitationInput,
+  OrganizationInvitationParams,
+  UpdateOrganizationInput,
+} from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
-import { getValidatedBody } from "../../middleware/validate.js";
+import { getValidatedBody, getValidatedParams } from "../../middleware/validate.js";
+import type { InvitationService } from "../organization-invitation/invitation.service.js";
 import type { OrganizationService } from "./organization.service.js";
 
 export interface OrganizationController {
@@ -11,6 +18,10 @@ export interface OrganizationController {
   listMine: RequestHandler;
   get: RequestHandler;
   update: RequestHandler;
+  createInvitation: RequestHandler;
+  listInvitations: RequestHandler;
+  revokeInvitation: RequestHandler;
+  acceptInvitation: RequestHandler;
 }
 
 function getUserId(request: Request): string {
@@ -31,7 +42,21 @@ function getOrganizationId(request: Request): string {
   return request.org.id;
 }
 
-export function createOrganizationController(service: OrganizationService): OrganizationController {
+function getOrganizationName(request: Request): string {
+  if (!request.org) {
+    throw new AppError(
+      403,
+      "ORGANIZATION_CONTEXT_REQUIRED",
+      "Organization access must be loaded before handling this request",
+    );
+  }
+  return request.org.name;
+}
+
+export function createOrganizationController(
+  service: OrganizationService,
+  invitationService: InvitationService,
+): OrganizationController {
   const create: RequestHandler = async (request, response) => {
     const input = getValidatedBody<CreateOrganizationInput>(request);
     const organization = await service.create(getUserId(request), input);
@@ -54,5 +79,42 @@ export function createOrganizationController(service: OrganizationService): Orga
     response.status(200).json(organization);
   };
 
-  return { create, listMine, get, update };
+  const createInvitation: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<CreateOrganizationInvitationInput>(request);
+    const invitation = await invitationService.create(
+      getOrganizationId(request),
+      getOrganizationName(request),
+      getUserId(request),
+      input,
+    );
+    response.status(201).json(invitation);
+  };
+
+  const listInvitations: RequestHandler = async (request, response) => {
+    const data = await invitationService.listPending(getOrganizationId(request));
+    response.status(200).json({ data, meta: { total: data.length } });
+  };
+
+  const revokeInvitation: RequestHandler = async (request, response) => {
+    const { invitationId } = getValidatedParams<OrganizationInvitationParams>(request);
+    const invitation = await invitationService.revoke(getOrganizationId(request), invitationId);
+    response.status(200).json(invitation);
+  };
+
+  const acceptInvitation: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<AcceptOrganizationInvitationInput>(request);
+    const result = await invitationService.accept(getUserId(request), input);
+    response.status(200).json(result);
+  };
+
+  return {
+    create,
+    listMine,
+    get,
+    update,
+    createInvitation,
+    listInvitations,
+    revokeInvitation,
+    acceptInvitation,
+  };
 }

@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../src/app.js";
 import { createAccessToken } from "../../../src/modules/auth/access-token.js";
 import type { AuthService } from "../../../src/modules/auth/auth.service.js";
+import type { InvitationService } from "../../../src/modules/organization-invitation/invitation.service.js";
 import type { OrganizationService } from "../../../src/modules/organization/organization.service.js";
 
 const database = createDatabaseClient(
@@ -49,16 +50,33 @@ function createApplication(role = MemberRole.OWNER) {
       userId === "user-1" && organizationId === organization.id ? { organization, role } : null,
     ),
   } satisfies OrganizationAccessRepository;
+  const invitation = {
+    id: "invitation-1",
+    email: "agent@example.test",
+    role: MemberRole.AGENT,
+    expiresAt: "2026-12-16T00:00:00.000Z",
+    createdAt: "2026-12-09T00:00:00.000Z",
+  };
+  const invitationService: InvitationService = {
+    create: vi.fn().mockResolvedValue(invitation),
+    listPending: vi.fn().mockResolvedValue([invitation]),
+    revoke: vi.fn().mockResolvedValue(invitation),
+    accept: vi.fn().mockResolvedValue({
+      organizationId: organization.id,
+      role: MemberRole.AGENT,
+    }),
+  };
   const app = createApp({ NODE_ENV: "test", JWT_SECRET: secret }, undefined, {
     database,
     services: {
       auth: createAuthServiceStub(),
       organization: organizationService,
+      invitation: invitationService,
       organizationAccessRepository,
     },
   });
 
-  return { app, organizationService, organizationAccessRepository };
+  return { app, organizationService, invitationService, organizationAccessRepository };
 }
 
 async function bearerToken(userId = "user-1"): Promise<string> {
@@ -189,5 +207,92 @@ describe("tenant organization routes", () => {
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
     expect(organizationService.update).not.toHaveBeenCalled();
+  });
+
+  it("creates and lists invitations only with member permissions", async () => {
+    const owner = createApplication();
+    const ownerToken = await bearerToken();
+    const created = await request(owner.app)
+      .post(`/api/v1/orgs/${organization.id}/invitations`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ email: " Agent@Example.Test ", role: MemberRole.AGENT });
+    const listed = await request(owner.app)
+      .get(`/api/v1/orgs/${organization.id}/invitations`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+
+    expect(created.status).toBe(201);
+    expect(created.body.email).toBe("agent@example.test");
+    expect(owner.invitationService.create).toHaveBeenCalledWith(
+      organization.id,
+      organization.name,
+      "user-1",
+      { email: "agent@example.test", role: MemberRole.AGENT },
+    );
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({
+      data: [
+        {
+          id: "invitation-1",
+          email: "agent@example.test",
+          role: MemberRole.AGENT,
+          expiresAt: "2026-12-16T00:00:00.000Z",
+          createdAt: "2026-12-09T00:00:00.000Z",
+        },
+      ],
+      meta: { total: 1 },
+    });
+
+    const agent = createApplication(MemberRole.AGENT);
+    const agentToken = await bearerToken();
+    const denied = await request(agent.app)
+      .post(`/api/v1/orgs/${organization.id}/invitations`)
+      .set("Authorization", `Bearer ${agentToken}`)
+      .send({ email: "agent@example.test", role: MemberRole.VIEWER });
+    const deniedList = await request(agent.app)
+      .get(`/api/v1/orgs/${organization.id}/invitations`)
+      .set("Authorization", `Bearer ${agentToken}`);
+
+    expect(denied.status).toBe(403);
+    expect(deniedList.status).toBe(403);
+    expect(agent.invitationService.create).not.toHaveBeenCalled();
+    expect(agent.invitationService.listPending).not.toHaveBeenCalled();
+  });
+
+  it("revokes pending invitations and accepts invitations for authenticated users", async () => {
+    const { app, invitationService } = createApplication();
+    const token = await bearerToken();
+    const revoked = await request(app)
+      .delete(`/api/v1/orgs/${organization.id}/invitations/invitation-1`)
+      .set("Authorization", `Bearer ${token}`);
+    const accepted = await request(app)
+      .post("/api/v1/orgs/invitations/accept")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ token: "secret-invitation-token" });
+
+    expect(revoked.status).toBe(200);
+    expect(invitationService.revoke).toHaveBeenCalledWith(organization.id, "invitation-1");
+    expect(accepted.status).toBe(200);
+    expect(invitationService.accept).toHaveBeenCalledWith("user-1", {
+      token: "secret-invitation-token",
+    });
+  });
+
+  it("rejects owner-role invitations and invalid tokens before service calls", async () => {
+    const { app, invitationService } = createApplication();
+    const token = await bearerToken();
+
+    const invalidRole = await request(app)
+      .post(`/api/v1/orgs/${organization.id}/invitations`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ email: "owner@example.test", role: MemberRole.OWNER });
+    const invalidToken = await request(app)
+      .post("/api/v1/orgs/invitations/accept")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ token: "" });
+
+    expect(invalidRole.status).toBe(400);
+    expect(invalidToken.status).toBe(400);
+    expect(invitationService.create).not.toHaveBeenCalled();
+    expect(invitationService.accept).not.toHaveBeenCalled();
   });
 });
