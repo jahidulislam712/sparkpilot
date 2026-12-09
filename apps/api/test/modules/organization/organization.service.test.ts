@@ -1,7 +1,10 @@
 import { DuplicateOrganizationSlugError, type OrganizationRepository } from "@sparkpilot/db";
 import { describe, expect, it, vi } from "vitest";
 
-import { createOrganizationService } from "../../../src/modules/organization/organization.service.js";
+import {
+  createOrganizationService,
+  organizationSlug,
+} from "../../../src/modules/organization/organization.service.js";
 
 function createRepositoryStub(
   overrides: Partial<OrganizationRepository> = {},
@@ -27,9 +30,7 @@ describe("organization service", () => {
       }),
     );
 
-    await expect(
-      service.create("user-1", { name: "Analytical Engines", slug: "analytical-engines" }),
-    ).rejects.toMatchObject({
+    await expect(service.create("user-1", { name: "Analytical Engines" })).rejects.toMatchObject({
       statusCode: 409,
       code: "ORGANIZATION_SLUG_TAKEN",
     });
@@ -46,5 +47,26 @@ describe("organization service", () => {
       statusCode: 404,
       code: "ORGANIZATION_NOT_FOUND",
     });
+  });
+
+  it("generates normalized slugs with a random suffix", () => {
+    expect(organizationSlug("  Café & Co  ").toLowerCase()).toMatch(/^cafe-co-[a-f0-9]{12}$/);
+    expect(organizationSlug("Très Délicieux").length).toBeLessThanOrEqual(52);
+    expect(organizationSlug("Same Name")).not.toBe(organizationSlug("Same Name"));
+  });
+
+  it("creates an organization with a generated slug", async () => {
+    const repository = createRepositoryStub();
+    const service = createOrganizationService(repository);
+
+    await service.create("user-1", { name: "Analytical Engines" });
+
+    expect(repository.createOrganization).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user-1",
+        name: "Analytical Engines",
+        slug: expect.stringMatching(/^analytical-engines-[a-f0-9]{12}$/),
+      }),
+    );
   });
 });

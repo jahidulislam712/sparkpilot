@@ -23,7 +23,6 @@ export function createOrganizationRouter(
 ): Router {
   const router = Router();
 
-  // No organization context yet: any signed-in user can perform.
   router.get("/", guards.authenticate, controller.listMine);
   router.post(
     "/",

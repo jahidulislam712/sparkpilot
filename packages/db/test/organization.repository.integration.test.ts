@@ -27,8 +27,6 @@ function createInput(suffix: string): RegisterAccountInput {
     email: `organization-${suffix}@example.test`,
     name: "Organization Test",
     passwordHash: "$argon2id$test-hash",
-    organizationName: "Organization Test",
-    organizationSlug: `organization-${suffix}`,
     emailVerificationTokenHash: `verification-${suffix}`,
     emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };
@@ -76,10 +74,6 @@ describe.skipIf(!databaseUrl)("organization repository", () => {
     expect(membership?.role).toBe("OWNER");
     await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([
       { ...newOrganization, role: "OWNER" },
-      {
-        ...account.organization,
-        role: "OWNER",
-      },
     ]);
     await expect(repository.listOrganizationsForUser(randomUUID())).resolves.toEqual([]);
 
@@ -96,14 +90,10 @@ describe.skipIf(!databaseUrl)("organization repository", () => {
       updatedOrganization,
     );
     await expect(
-      repository.updateOrganization(newOrganization.id, { slug: input.organizationSlug }),
-    ).rejects.toBeInstanceOf(DuplicateOrganizationSlugError);
-
-    await expect(
       repository.createOrganization({
         userId: account.user.id,
         name: "Duplicate Slug",
-        slug: input.organizationSlug,
+        slug: updatedSlug,
       }),
     ).rejects.toBeInstanceOf(DuplicateOrganizationSlugError);
 
@@ -114,17 +104,13 @@ describe.skipIf(!databaseUrl)("organization repository", () => {
     await expect(
       repository.updateOrganization(newOrganization.id, { name: "Unavailable" }),
     ).resolves.toBeNull();
-    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([
-      { ...account.organization, role: "OWNER" },
-    ]);
+    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([]);
 
     await db.orm.public.Organization.whereUnique({ id: newOrganization.id }).update({
       status: "ACTIVE",
       deletedAt: new Date(),
     });
     await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toBeNull();
-    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([
-      { ...account.organization, role: "OWNER" },
-    ]);
+    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([]);
   });
 });

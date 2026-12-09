@@ -17,15 +17,13 @@ const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
 );
 const registrationResponse = {
-  user: { id: "user-1", email: "ada@example.com", name: "Ada", emailVerified: false },
-  organization: { id: "org-1", name: "Analytical Engines", slug: "analytical-engines-a1b2c3" },
+  user: { id: "user-1", email: "ada@example.com", name: "Ada" },
 };
 
 const validRequest = {
   email: " ADA@EXAMPLE.COM ",
   name: " Ada ",
   password: "correct horse battery",
-  organizationName: "Analytical Engines",
 };
 
 const createTestMailer = () => ({ send: vi.fn().mockResolvedValue(undefined) });
@@ -156,6 +154,19 @@ describe("POST /api/v1/auth/register", () => {
     const response = await request(app)
       .post("/api/v1/auth/register")
       .send({ ...validRequest, password: "short" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(authService.register).not.toHaveBeenCalled();
+  });
+
+  it("rejects organizationName because registration is account-only", async () => {
+    const authService = createTestAuthService();
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ ...validRequest, organizationName: "Analytical Engines" });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe("VALIDATION_ERROR");

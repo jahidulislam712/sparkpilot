@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { DuplicateOrganizationSlugError, type OrganizationRepository } from "@sparkpilot/db";
 import type {
   CreateOrganizationInput,
@@ -20,11 +22,27 @@ export interface OrganizationService {
   update(organizationId: string, input: UpdateOrganizationInput): Promise<OrganizationResource>;
 }
 
+export function organizationSlug(name: string): string {
+  const base = name
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+
+  return `${base || "organization"}-${randomBytes(6).toString("hex")}`;
+}
+
 export function createOrganizationService(repository: OrganizationRepository): OrganizationService {
   return {
     async create(userId, input) {
       try {
-        return await repository.createOrganization({ userId, ...input });
+        return await repository.createOrganization({
+          userId,
+          name: input.name,
+          slug: organizationSlug(input.name),
+        });
       } catch (error) {
         if (error instanceof DuplicateOrganizationSlugError) {
           throw new AppError(409, "ORGANIZATION_SLUG_TAKEN", "Organization slug is already in use");

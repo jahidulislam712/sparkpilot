@@ -39,13 +39,11 @@ describe("registerSchema", () => {
         email: "  User@Example.com ",
         name: " Ada ",
         password: "correct horse battery",
-        organizationName: " Acme ",
       }),
     ).toEqual({
       email: "user@example.com",
       name: "Ada",
       password: "correct horse battery",
-      organizationName: "Acme",
     });
   });
 

@@ -13,7 +13,7 @@ import { createMailer } from "./infrastructure/mailer.js";
 import {
   createInvitationService,
   type InvitationService,
-} from "./modules/organization-invitation/invitation.service.js";
+} from "./modules/organization/organization-invitation.service.js";
 import {
   createOrganizationService,
   type OrganizationService,

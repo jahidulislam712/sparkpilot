@@ -8,7 +8,7 @@ import { MemberRole } from "@sparkpilot/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Mailer } from "../../../src/infrastructure/mailer.js";
-import { createInvitationService } from "../../../src/modules/organization-invitation/invitation.service.js";
+import { createInvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 
 function createRepository(
   overrides: Partial<OrganizationInvitationRepository> = {},

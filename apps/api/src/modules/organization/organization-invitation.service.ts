@@ -18,7 +18,7 @@ import type {
 
 import { AppError } from "../../errors/AppError.js";
 import type { Mailer } from "../../infrastructure/mailer.js";
-import { organizationInvitationMessage } from "./invitation.message.js";
+import { organizationInvitationMessage } from "./organization-invitation.message.js";
 
 const INVITATION_TTL_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
 

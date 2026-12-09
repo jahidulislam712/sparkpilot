@@ -83,6 +83,11 @@
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
 - Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.
 
+## Account and organization bootstrap separation
+
+- Registration now creates only the user and email verification token; organization membership starts through `POST /api/v1/orgs`.
+- Organization creation generates normalized random-suffix slugs and atomically creates the owner membership.
+
 ## P4-02: Email sender and verification
 
 - Added generic console/SMTP delivery and escaped verification templates; kept token hashing inside auth.

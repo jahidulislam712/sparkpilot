@@ -10,7 +10,7 @@ import type {
 
 import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody, getValidatedParams } from "../../middleware/validate.js";
-import type { InvitationService } from "../organization-invitation/invitation.service.js";
+import type { InvitationService } from "./organization-invitation.service.js";
 import type { OrganizationService } from "./organization.service.js";
 
 export interface OrganizationController {

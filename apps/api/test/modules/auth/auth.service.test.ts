@@ -79,7 +79,6 @@ describe("auth service", () => {
         email: "ada@example.com",
         name: "Ada",
         password: "correct horse battery",
-        organizationName: "Analytical Engines",
       })
       .catch((caught: unknown) => caught);
 
@@ -94,7 +93,6 @@ describe("auth service", () => {
     const authRepository = {
       register: vi.fn().mockResolvedValue({
         user: { id: "user-1", email: "ada@example.com", name: "Ada" },
-        organization: { id: "org-1", name: "Analytical Engines", slug: "engines-1" },
       }),
       findUserById: vi.fn(),
       updateUserName: vi.fn(),
@@ -121,7 +119,6 @@ describe("auth service", () => {
       email: "ada@example.com",
       name: "Ada",
       password: "correct horse battery",
-      organizationName: "Analytical Engines",
     });
 
     expect(authRepository.register).toHaveBeenCalledOnce();

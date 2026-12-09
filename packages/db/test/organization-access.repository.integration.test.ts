@@ -7,6 +7,7 @@ import {
   createAuthRepository,
   createDatabaseClient,
   createOrganizationAccessRepository,
+  createOrganizationRepository,
   type RegisterAccountInput,
 } from "../src/index.js";
 
@@ -26,8 +27,6 @@ function createInput(suffix: string): RegisterAccountInput {
     email: `organization-access-${suffix}@example.test`,
     name: "Organization Access Test",
     passwordHash: "$argon2id$test-hash",
-    organizationName: "Organization Access Test",
-    organizationSlug: `organization-access-${suffix}`,
     emailVerificationTokenHash: `verification-${suffix}`,
     emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };
@@ -55,31 +54,38 @@ describe.skipIf(!databaseUrl)("organization access repository", () => {
     const input = createInput(randomUUID());
     created.push(input);
     const account = await createAuthRepository(db).register(input);
+    const slug = `organization-access-${randomUUID()}`;
+    created.push({ email: input.email, organizationSlug: slug });
+    const organization = await createOrganizationRepository(db).createOrganization({
+      userId: account.user.id,
+      name: "Organization Access Test",
+      slug,
+    });
     const repository = createOrganizationAccessRepository(db);
 
     await expect(
-      repository.findActiveOrganizationAccess(account.user.id, account.organization.id),
+      repository.findActiveOrganizationAccess(account.user.id, organization.id),
     ).resolves.toEqual({
-      organization: account.organization,
+      organization,
       role: "OWNER",
     });
     await expect(
-      repository.findActiveOrganizationAccess(randomUUID(), account.organization.id),
+      repository.findActiveOrganizationAccess(randomUUID(), organization.id),
     ).resolves.toBeNull();
 
-    await db.orm.public.Organization.whereUnique({ id: account.organization.id }).update({
+    await db.orm.public.Organization.whereUnique({ id: organization.id }).update({
       status: "SUSPENDED",
     });
     await expect(
-      repository.findActiveOrganizationAccess(account.user.id, account.organization.id),
+      repository.findActiveOrganizationAccess(account.user.id, organization.id),
     ).resolves.toBeNull();
 
-    await db.orm.public.Organization.whereUnique({ id: account.organization.id }).update({
+    await db.orm.public.Organization.whereUnique({ id: organization.id }).update({
       status: "ACTIVE",
       deletedAt: new Date(),
     });
     await expect(
-      repository.findActiveOrganizationAccess(account.user.id, account.organization.id),
+      repository.findActiveOrganizationAccess(account.user.id, organization.id),
     ).resolves.toBeNull();
   });
 });

@@ -17,7 +17,7 @@ import { createApp } from "../../../src/app.js";
 import { createMailer } from "../../../src/infrastructure/mailer.js";
 import { createAccessToken } from "../../../src/modules/auth/access-token.js";
 import type { AuthService } from "../../../src/modules/auth/auth.service.js";
-import { createInvitationService } from "../../../src/modules/organization-invitation/invitation.service.js";
+import { createInvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 import { createOrganizationService } from "../../../src/modules/organization/organization.service.js";
 
 const databaseUrl = env.TEST_DATABASE_URL;
@@ -38,8 +38,6 @@ function createInput(suffix: string): RegisterAccountInput {
     email: `invitation-${suffix}@example.test`,
     name: "Invitation Integration Test",
     passwordHash: "$argon2id$test-hash",
-    organizationName: "Invitation Integration Test",
-    organizationSlug: `invitation-${suffix}`,
     emailVerificationTokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
     emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };
@@ -123,6 +121,14 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       });
     }
 
+    const organizationRepository = createOrganizationRepository(db);
+    const ownerOrganization = await organizationRepository.createOrganization({
+      userId: owner.user.id,
+      name: "Invitation Owner Organization",
+      slug: `invitation-owner-${suffix}`,
+    });
+    created.push({ email: ownerInput.email, organizationSlug: ownerOrganization.slug });
+
     const invitationRepository = createOrganizationInvitationRepository(db);
     const invitationService = createInvitationService({
       repository: invitationRepository,
@@ -135,7 +141,6 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       }),
       webAppUrl: env.WEB_APP_URL,
     });
-    const organizationRepository = createOrganizationRepository(db);
     const organizationService = createOrganizationService(organizationRepository);
     const app = createApp({ NODE_ENV: "test", JWT_SECRET: secret }, undefined, {
       database: db,
@@ -147,7 +152,6 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       },
     });
     const ownerToken = await bearerToken(owner.user.id);
-    const ownerOrganization = owner.organization;
 
     const createResponse = await request(app)
       .post(`/api/v1/orgs/${ownerOrganization.id}/invitations`)

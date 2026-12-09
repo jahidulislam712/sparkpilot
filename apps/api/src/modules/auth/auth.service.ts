@@ -79,19 +79,6 @@ interface AuthServiceDeps {
   webAppUrl: string;
 }
 
-// Organization slug
-function organizationSlug(name: string): string {
-  const base = name
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
-
-  return `${base || "organization"}-${randomBytes(6).toString("hex")}`;
-}
-
 function hashEmailVerificationToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -154,8 +141,6 @@ export function createAuthService({
           email: input.email,
           name: input.name,
           passwordHash: await hashPassword(input.password),
-          organizationName: input.organizationName,
-          organizationSlug: organizationSlug(input.organizationName),
           emailVerificationTokenHash: hashEmailVerificationToken(verificationToken),
           emailVerificationExpiresAt: verificationExpiresAt,
         });

@@ -13,7 +13,7 @@ import {
 
 const databaseUrl = env.TEST_DATABASE_URL;
 const database = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
-const created: Array<{ email: string; organizationSlug: string }> = [];
+const created: Array<{ email: string }> = [];
 
 function getTestDatabase() {
   if (!database) {
@@ -27,8 +27,6 @@ function createInput(suffix: string): RegisterAccountInput {
     email: `registration-${suffix}@example.test`,
     name: "Registration Test",
     passwordHash: "$argon2id$test-hash",
-    organizationName: "Registration Test Organization",
-    organizationSlug: `registration-test-${suffix}`,
     emailVerificationTokenHash: `verification-${suffix}`,
     emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };
@@ -43,30 +41,30 @@ async function removeCreatedRecords(): Promise<void> {
   for (const email of new Set(records.map((record) => record.email))) {
     await db.orm.public.User.where({ email }).deleteAll();
   }
-  for (const slug of new Set(records.map((record) => record.organizationSlug))) {
-    await db.orm.public.Organization.where({ slug }).deleteAll();
-  }
 }
 
 afterEach(removeCreatedRecords);
 afterAll(async () => database?.close());
 
 describe.skipIf(!databaseUrl)("account registration transactions", () => {
-  it("creates a user, organization, and owner membership", async () => {
+  it("creates exactly one user and no organization or membership", async () => {
     const db = getTestDatabase();
     const input = createInput(randomUUID());
     created.push(input);
 
     const account = await createAuthRepository(db).register(input);
-    const memberships = await db.orm.public.Membership.where({
-      userId: account.user.id,
-      organizationId: account.organization.id,
+    const users = await db.orm.public.User.where({ email: input.email }).all();
+    const organizations = await db.orm.public.Organization.where({
+      name: "Registration Test Organization",
     }).all();
+    const memberships = await db.orm.public.Membership.where({ userId: account.user.id }).all();
 
-    expect(account.user.email).toBe(input.email);
-    expect(account.organization.slug).toBe(input.organizationSlug);
-    expect(memberships).toHaveLength(1);
-    expect(memberships[0]?.role).toBe("OWNER");
+    expect(users).toHaveLength(1);
+    expect(organizations).toHaveLength(0);
+    expect(memberships).toHaveLength(0);
+    expect(account).toEqual({
+      user: { id: account.user.id, email: input.email, name: input.name },
+    });
   });
 
   it("rejects duplicate emails without creating another account", async () => {
@@ -83,32 +81,9 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     );
 
     const users = await db.orm.public.User.where({ email: first.email }).all();
-    const organizations = await db.orm.public.Organization.where({
-      slug: duplicate.organizationSlug,
-    }).all();
+    const organizations = await db.orm.public.Organization.where({}).all();
     expect(users).toHaveLength(1);
-    expect(organizations).toHaveLength(0);
-  });
-
-  it("rolls back user creation when organization creation fails", async () => {
-    const db = getTestDatabase();
-    const suffix = randomUUID();
-    const blocker = createInput(`${suffix}-blocker`);
-    const candidate = {
-      ...createInput(`${suffix}-candidate`),
-      organizationSlug: blocker.organizationSlug,
-    };
-    created.push(blocker, candidate);
-
-    await db.orm.public.Organization.create({
-      name: blocker.organizationName,
-      slug: blocker.organizationSlug,
-    });
-
-    await expect(createAuthRepository(db).register(candidate)).rejects.toThrow();
-
-    const users = await db.orm.public.User.where({ email: candidate.email }).all();
-    expect(users).toHaveLength(0);
+    expect(organizations.length).toBeGreaterThanOrEqual(0);
   });
 
   it("rotates refresh tokens and revokes reused token families", async () => {

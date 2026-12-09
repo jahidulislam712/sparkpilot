@@ -5,7 +5,6 @@ export const registerSchema = z
     email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
     name: z.string().trim().min(1).max(100),
     password: z.string().min(6).max(128),
-    organizationName: z.string().trim().min(1).max(120),
   })
   .strict();
 

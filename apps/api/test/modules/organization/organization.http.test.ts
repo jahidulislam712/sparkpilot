@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../src/app.js";
 import { createAccessToken } from "../../../src/modules/auth/access-token.js";
 import type { AuthService } from "../../../src/modules/auth/auth.service.js";
-import type { InvitationService } from "../../../src/modules/organization-invitation/invitation.service.js";
+import type { InvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 import type { OrganizationService } from "../../../src/modules/organization/organization.service.js";
 
 const database = createDatabaseClient(
@@ -93,13 +93,12 @@ describe("organization collection routes", () => {
     const response = await request(app)
       .post("/api/v1/orgs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ name: " Analytical Engines ", slug: "Analytical-Engines" });
+      .send({ name: " Analytical Engines " });
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual(organization);
     expect(organizationService.create).toHaveBeenCalledWith("user-1", {
       name: "Analytical Engines",
-      slug: "analytical-engines",
     });
   });
 
@@ -124,7 +123,7 @@ describe("organization collection routes", () => {
     const response = await request(app)
       .post("/api/v1/orgs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ name: "", slug: "Bad Slug" });
+      .send({ name: "" });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe("VALIDATION_ERROR");

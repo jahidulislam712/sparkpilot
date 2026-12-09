@@ -10,6 +10,7 @@ import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface CreateOrganizationRepositoryInput extends CreateOrganizationInput {
   userId: string;
+  slug: string;
 }
 
 export interface OrganizationRepository {

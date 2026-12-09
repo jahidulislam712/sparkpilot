@@ -9,7 +9,7 @@ import { createLoadOrg } from "../../../src/middleware/load-org.js";
 import { requirePermission } from "../../../src/middleware/require-permission.js";
 import { createOrganizationModule } from "../../../src/modules/organization/organization.module.js";
 import type { OrganizationService } from "../../../src/modules/organization/organization.service.js";
-import type { InvitationService } from "../../../src/modules/organization-invitation/invitation.service.js";
+import type { InvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 import type { AuthService } from "../../../src/modules/auth/auth.service.js";
 import { createAccessToken } from "../../../src/modules/auth/access-token.js";
 

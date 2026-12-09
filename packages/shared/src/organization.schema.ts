@@ -20,7 +20,6 @@ const organizationSlugSchema = z
 export const createOrganizationSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    slug: organizationSlugSchema,
   })
   .strict();
 

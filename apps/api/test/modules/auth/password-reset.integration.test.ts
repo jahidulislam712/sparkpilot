@@ -31,8 +31,6 @@ function createInput(suffix: string): RegisterAccountInput {
     email: `password-reset-${suffix}@example.test`,
     name: "Password Reset Test",
     passwordHash: "$argon2id$test-hash",
-    organizationName: "Password Reset Test Organization",
-    organizationSlug: `password-reset-${suffix}`,
     emailVerificationTokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
     emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };

@@ -41,14 +41,19 @@ Cursor metadata includes `limit`, `cursor`, `nextCursor`, and `hasMore`.
 {
   "email": "ada@example.com",
   "name": "Ada",
-  "password": "a password with at least 12 characters",
-  "organizationName": "Analytical Engines"
+  "password": "a password with at least 12 characters"
 }
 ```
 
 Email is trimmed and lowercased before storage. Names are trimmed. Passwords must contain 12–128 characters.
-Registration returns `201` with the created user and organization; password hashes are never returned.
+Registration returns `201` with the created user only; password hashes are never returned.
 An existing email returns `409` with code `EMAIL_ALREADY_REGISTERED`.
 
 Set `TEST_DATABASE_URL` to an isolated, migrated PostgreSQL database to run registration transaction tests.
 Those tests insert uniquely named records and remove them after each test.
+
+## Organization creation
+
+`POST /api/v1/orgs` requires authentication and accepts `{ "name": "Analytical Engines" }`.
+The organization module generates a normalized slug with a random suffix.
+The same name may create multiple organizations with different slugs.

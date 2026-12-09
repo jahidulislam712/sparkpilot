@@ -1,19 +1,15 @@
-import { MemberRole } from "@sparkpilot/shared";
 import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface RegisterAccountInput {
   email: string;
   name: string;
   passwordHash: string;
-  organizationName: string;
-  organizationSlug: string;
   emailVerificationTokenHash: string;
   emailVerificationExpiresAt: Date;
 }
 
 export interface RegisteredAccount {
-  user: { id: string; email: string; name: string; emailVerified: boolean };
-  organization: { id: string; name: string; slug: string };
+  user: { id: string; email: string; name: string };
 }
 
 export interface UserWithPasswordHash {
@@ -152,19 +148,6 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
             passwordHash: input.passwordHash,
           });
 
-          // create organization
-          const organization = await tx.orm.public.Organization.create({
-            name: input.organizationName,
-            slug: input.organizationSlug,
-          });
-
-          // create membership
-          await tx.orm.public.Membership.create({
-            userId: user.id,
-            organizationId: organization.id,
-            role: MemberRole.OWNER,
-          });
-
           await tx.orm.public.EmailToken.create({
             userId: user.id,
             type: "VERIFY_EMAIL",
@@ -173,8 +156,7 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
           });
 
           return {
-            user: { id: user.id, email: user.email, name: user.name, emailVerified: false },
-            organization: { id: organization.id, name: organization.name, slug: organization.slug },
+            user: { id: user.id, email: user.email, name: user.name },
           };
         });
       } catch (error) {
