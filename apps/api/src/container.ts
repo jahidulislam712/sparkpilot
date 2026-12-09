@@ -42,6 +42,7 @@ export function createServices(
             : {}),
         },
   );
+
   const auth =
     overrides.auth ??
     createAuthService({
@@ -54,6 +55,7 @@ export function createServices(
       refreshTokenDays: config.REFRESH_TOKEN_DAYS,
       webAppUrl: config.WEB_APP_URL,
     });
+
   const organization = overrides.organization ?? createOrganizationService(organizationRepository);
 
   return {

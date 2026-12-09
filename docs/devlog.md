@@ -128,6 +128,7 @@
 
 - Added create/list/get/update endpoints; creation assigns authenticated user as owner and lists exclude inactive organizations.
 - Added slug validation and conflict handling, plus repository integration and tenant permission tests.
+- Completed shared guard factory and organization route wiring for collection and tenant organization endpoints.
 
 ## Database integration test execution
 

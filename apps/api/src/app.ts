@@ -14,8 +14,8 @@ import { createApiRouter } from "./routes/index.js";
 import { AppError } from "./errors/AppError.js";
 import { errorHandler, notFound } from "./middleware/error.js";
 import { createRateLimitMiddleware } from "./middleware/rate-limit.js";
-import { createAuthenticate } from "./middleware/authenticate.js";
 import { createServices, type Services } from "./container.js";
+import { createGuards, type Guards } from "./middleware/guards.js";
 
 // -----------------------------------------------------------------------------
 // Application dependencies
@@ -24,6 +24,7 @@ interface AppDependencies {
   database?: DatabaseClient;
   databaseCheck?: (database: DatabaseClient) => Promise<void>;
   services?: Partial<Services>;
+  guards?: Partial<Guards>;
 }
 
 // -----------------------------------------------------------------------------
@@ -147,9 +148,10 @@ export function createApp(
   // ---------------------------------------------------------------------------
   // Create application services once.
   const services = createServices(database, config, dependencies.services);
+  const guards = createGuards({ jwtSecret: config.JWT_SECRET, services }, dependencies.guards);
 
   // Register API modules.
-  app.use("/api/v1", createApiRouter(services, createAuthenticate(config.JWT_SECRET)));
+  app.use("/api/v1", createApiRouter(services, guards));
 
   // ---------------------------------------------------------------------------
   // Health checks

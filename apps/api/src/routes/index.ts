@@ -1,33 +1,14 @@
-import { Router, type RequestHandler } from "express";
+import { Router } from "express";
 
 import type { Services } from "../container.js";
 import { createAuthModule } from "../modules/auth/auth.module.js";
-import { createOrganizationController } from "../modules/organization/organization.controller.js";
+import type { Guards } from "../middleware/guards.js";
 import { createOrganizationModule } from "../modules/organization/organization.module.js";
-import { createOrganizationRoutes } from "../modules/organization/organization.routes.js";
 
-export function createApiRouter(services: Services, authenticate: RequestHandler): Router {
+export function createApiRouter(services: Services, guards: Guards): Router {
   const router = Router();
 
-  router.use("/auth", createAuthModule(services.auth, authenticate));
-  router.use(
-    "/orgs",
-    createOrganizationModule({
-      accessRepository: services.organizationAccessRepository,
-      authenticate,
-      ...createOrganizationRoutes(createOrganizationController(services.organization)),
-    }).router,
-  );
-
-  // router.use(
-  //   "/conversations",
-  //   createConversationModule(services.conversations),
-  // );
-
-  // router.use(
-  //   "/billing",
-  //   createBillingModule(services.billing),
-  // );
-
+  router.use("/auth", createAuthModule(services.auth, guards.authenticate));
+  router.use("/orgs", createOrganizationModule(services.organization, guards));
   return router;
 }

@@ -6,7 +6,6 @@ export const MemberRole = {
 } as const;
 
 export type MemberRole = (typeof MemberRole)[keyof typeof MemberRole];
-
 export const Permission = {
   ORGANIZATION_READ: "organization:read",
   ORGANIZATION_UPDATE: "organization:update",
