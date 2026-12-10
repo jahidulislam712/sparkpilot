@@ -4,11 +4,13 @@ import type { Permission } from "@sparkpilot/shared";
 import type { Services } from "../container.js";
 import { createAuthenticate } from "./authenticate.js";
 import { createLoadOrg } from "./load-org.js";
+import { createRequirePlatformAdmin } from "./require-platform-admin.js";
 
 export interface Guards {
   authenticate: RequestHandler;
   loadOrganization: RequestHandler;
   requirePermission: (permission: Permission) => RequestHandler;
+  requirePlatformAdmin: RequestHandler;
   authRateLimit: RequestHandler;
 }
 
@@ -29,5 +31,8 @@ export function createGuards(
     loadOrganization:
       overrides.loadOrganization ?? createLoadOrg(services.organizationAccessRepository),
     requirePermission: overrides.requirePermission ?? requirePermission,
+    requirePlatformAdmin:
+      overrides.requirePlatformAdmin ??
+      createRequirePlatformAdmin(services.platformAdminRepository),
   };
 }

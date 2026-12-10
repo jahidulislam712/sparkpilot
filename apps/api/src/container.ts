@@ -5,8 +5,10 @@ import {
   createOrganizationRepository,
   createOrganizationMembershipRepository,
   createAuditRepository,
+  createPlatformAdminRepository,
   type DatabaseClient,
   type OrganizationAccessRepository,
+  type PlatformAdminRepository,
 } from "@sparkpilot/db";
 import type { Env } from "@sparkpilot/config/env";
 
@@ -33,6 +35,7 @@ export interface Services {
   invitation: InvitationService;
   membership: MembershipService;
   audit: AuditService;
+  platformAdminRepository: PlatformAdminRepository;
 }
 
 export function createServices(
@@ -46,6 +49,7 @@ export function createServices(
   const organizationInvitationRepository = createOrganizationInvitationRepository(database);
   const organizationMembershipRepository = createOrganizationMembershipRepository(database);
   const auditRepository = createAuditRepository(database);
+  const platformAdminRepository = createPlatformAdminRepository(database);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -98,6 +102,7 @@ export function createServices(
     invitation,
     membership,
     audit,
+    platformAdminRepository: overrides.platformAdminRepository ?? platformAdminRepository,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "files": [
+    "./member-role.test.ts",
+    "./platform-admin.repository.integration.test.ts",
+    "./platform-role.test.ts"
+  ]
+}

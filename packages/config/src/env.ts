@@ -27,6 +27,7 @@ const envSchema = z
     DATABASE_URL: requiredUrl,
     DIRECT_DATABASE_URL: optionalUrl,
     TEST_DATABASE_URL: optionalUrl,
+    PLATFORM_ADMIN_EMAIL: z.email().optional(),
     POSTGRES_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
     CORS_ORIGINS: z.string().default("http://localhost:3000"),
     JWT_SECRET: z.string().min(32).optional(),

@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const PlatformRole = {
+  USER: "USER",
+  PLATFORM_ADMIN: "PLATFORM_ADMIN",
+} as const;
+
+export type PlatformRole = (typeof PlatformRole)[keyof typeof PlatformRole];
+
 export const registerSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email().max(254)),

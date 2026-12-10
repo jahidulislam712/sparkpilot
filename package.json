@@ -24,6 +24,7 @@
     "db:migrate:show": "pnpm --filter @sparkpilot/db db:migrate:show",
     "db:migrate:check": "pnpm --filter @sparkpilot/db db:migrate:check",
     "db:status": "pnpm --filter @sparkpilot/db db:status",
+    "db:seed": "pnpm --filter @sparkpilot/db db:seed",
     "docker:build:api": "docker build --network host -f apps/api/Dockerfile -t sparkpilot-api:local .",
     "docker:build:web": "docker build --network host -f apps/web/Dockerfile -t sparkpilot-web:local .",
     "smoke:api": "pnpm docker:build:api && bash scripts/smoke-api.sh sparkpilot-api:local",
