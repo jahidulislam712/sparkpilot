@@ -49,6 +49,11 @@
 - Compiled config and shared workspace packages before building the API runtime image.
 - Added API image smoke coverage to CI and supplied required runtime variables to deploy smoke tests.
 
+## P7-01: App shell
+
+- Added shadcn-style UI primitives, system-aware dark mode, theme controls, and Sonner toasts.
+- Added marketing, auth, and dashboard route shells with responsive sidebar and topbar layouts.
+
 ## P3-01: API middleware chain
 
 - Split API startup configuration from app construction and added HTTP shutdown handling.

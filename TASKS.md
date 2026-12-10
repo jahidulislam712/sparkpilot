@@ -243,7 +243,7 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 7: Dashboard foundation
 
 ### P7-01 App shell
-- [ ] shadcn/ui, dark mode, toasts; layouts: marketing, auth, dashboard (sidebar, topbar)
+- [x] shadcn/ui, dark mode, toasts; layouts: marketing, auth, dashboard (sidebar, topbar)
 
 ### P7-02 API client and TanStack Query
 - [ ] Typed `apiFetch` (credentials, error normalization, single-flight refresh on 401), query-key factory, default stale times, global error toast

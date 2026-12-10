@@ -48,3 +48,13 @@
 | Docker build-push               |            7.4.0 | Docker image build validation            |
 | docker/login-action             |            4.8.0 | GHCR authentication                      |
 | Trivy action                    |           0.36.0 | Container vulnerability scanning         |
+| shadcn/ui                       |           current | shadcn component conventions and theme |
+| Radix Dropdown Menu             |            2.2.4 | Accessible theme menu primitives |
+| Radix Slot                      |            1.5.3 | Polymorphic shadcn Button primitives |
+| class-variance-authority        |            0.7.1 | Typed component variants |
+| clsx                            |            2.1.1 | Conditional class composition |
+| tailwind-merge                  |            3.7.3 | Tailwind class conflict resolution |
+| Lucide React                    |            1.89.0 | Dashboard and navigation icons |
+| next-themes                     |            0.4.6 | System-aware dark mode |
+| Sonner                          |            2.0.8 | Toast notifications |
+| Vitest                          |            5.1.2 | Web utility unit tests |
