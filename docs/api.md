@@ -41,14 +41,42 @@ Cursor metadata includes `limit`, `cursor`, `nextCursor`, and `hasMore`.
 {
   "email": "ada@example.com",
   "name": "Ada",
-  "password": "a password with at least 12 characters",
-  "organizationName": "Analytical Engines"
+  "password": "a password with at least 12 characters"
 }
 ```
 
 Email is trimmed and lowercased before storage. Names are trimmed. Passwords must contain 12–128 characters.
-Registration returns `201` with the created user and organization; password hashes are never returned.
+Registration returns `201` with the created user only; password hashes are never returned.
 An existing email returns `409` with code `EMAIL_ALREADY_REGISTERED`.
 
 Set `TEST_DATABASE_URL` to an isolated, migrated PostgreSQL database to run registration transaction tests.
 Those tests insert uniquely named records and remove them after each test.
+
+## Email verification resend
+
+`POST /api/v1/auth/resend-verification` accepts `{ "email": "ada@example.com" }` publicly and always returns `202` with the same generic message.
+Unknown, verified, disabled, cooldown-blocked, and daily-cap-blocked accounts receive no outcome details.
+A resend has a 60-second cooldown and a limit of 5 emails per user per 24 hours.
+Each successful resend invalidates previous verification tokens; verification links contain the token in the URL fragment.
+
+Verification errors:
+
+- `410 VERIFICATION_TOKEN_EXPIRED`: the verification token expired.
+- `400 VERIFICATION_TOKEN_INVALID`: the verification token is unknown, used, or invalid.
+
+## Organization creation
+
+`POST /api/v1/orgs` requires authentication and accepts `{ "name": "Analytical Engines" }`.
+The organization module generates a normalized slug with a random suffix.
+The same name may create multiple organizations with different slugs.
+
+## Invitation preview and signup
+
+`POST /api/v1/orgs/invitations/preview` accepts `{ "token": "<invitation-token>" }` publicly and returns only `organizationName`, `email`, and `accountExists`.
+`POST /api/v1/orgs/invitations/accept-with-signup` accepts `{ "token": "<invitation-token>", "name": "Ada", "password": "..." }` publicly and creates the verified account, membership, and login session.
+Both routes are public and use the auth rate limit. Invitation tokens must be sent in request bodies; they are never returned or stored as plaintext.
+
+Errors:
+
+- `410 INVITATION_UNAVAILABLE`: invitation is unknown, expired, revoked, accepted, or belongs to a deleted or suspended organization.
+- `409 ACCOUNT_EXISTS`: an account already exists for the invitation email; log in, then use the authenticated accept endpoint.

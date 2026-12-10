@@ -1,23 +1,35 @@
-import { createAuthRepository, type DatabaseClient } from "@sparkpilot/db";
+import {
+  createAuthRepository,
+  createOrganizationAccessRepository,
+  createOrganizationInvitationRepository,
+  createOrganizationRepository,
+  createOrganizationMembershipRepository,
+  type DatabaseClient,
+  type OrganizationAccessRepository,
+} from "@sparkpilot/db";
 import type { Env } from "@sparkpilot/config/env";
 
 import { createAuthService, type AuthService } from "./modules/auth/auth.service.js";
 import { createMailer } from "./infrastructure/mailer.js";
-
-// import {
-//   createBillingService,
-//   type BillingService,
-// } from "./modules/billing/billing.service.js";
-
-// import {
-//   createConversationService,
-//   type ConversationService,
-// } from "./modules/conversation/conversation.service.js";
+import {
+  createInvitationService,
+  type InvitationService,
+} from "./modules/organization/organization-invitation.service.js";
+import {
+  createOrganizationService,
+  type OrganizationService,
+} from "./modules/organization/organization.service.js";
+import {
+  createMembershipService,
+  type MembershipService,
+} from "./modules/organization/membership.service.js";
 
 export interface Services {
   auth: AuthService;
-  // billing: BillingService;
-  // conversations: ConversationService;
+  organizationAccessRepository: OrganizationAccessRepository;
+  organization: OrganizationService;
+  invitation: InvitationService;
+  membership: MembershipService;
 }
 
 export function createServices(
@@ -25,9 +37,11 @@ export function createServices(
   config: Env,
   overrides: Partial<Services> = {},
 ): Services {
-  // const billing = overrides.billing ?? createBillingService(database);
-
   const authRepository = createAuthRepository(database);
+  const organizationAccessRepository = createOrganizationAccessRepository(database);
+  const organizationRepository = createOrganizationRepository(database);
+  const organizationInvitationRepository = createOrganizationInvitationRepository(database);
+  const organizationMembershipRepository = createOrganizationMembershipRepository(database);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -42,6 +56,7 @@ export function createServices(
             : {}),
         },
   );
+
   const auth =
     overrides.auth ??
     createAuthService({
@@ -55,11 +70,24 @@ export function createServices(
       webAppUrl: config.WEB_APP_URL,
     });
 
-  // const conversations = overrides.conversations ?? createConversationService({ database, billing });
+  const organization = overrides.organization ?? createOrganizationService(organizationRepository);
+  const invitation =
+    overrides.invitation ??
+    createInvitationService({
+      repository: organizationInvitationRepository,
+      mailer,
+      webAppUrl: config.WEB_APP_URL,
+      auth,
+    });
+  const membership =
+    overrides.membership ?? createMembershipService(organizationMembershipRepository);
 
   return {
     auth,
-    // billing,
-    // conversations,
+    organization,
+    invitation,
+    membership,
+    organizationAccessRepository:
+      overrides.organizationAccessRepository ?? organizationAccessRepository,
   };
 }

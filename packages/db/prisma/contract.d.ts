@@ -23,7 +23,7 @@ import type {
 } from "@prisma/orm-postgres/contract-types";
 
 export type StorageHash =
-  StorageHashBase<"1dffe67b65399b877e1f34a047e62f0afa3b8c3f4f0452569e268f8916a0396c">;
+  StorageHashBase<"18a9e3dd474baf9cd8fbc5379b8676f274a846ffebae9a754cda24f8a1ee30b1">;
 export type ExecutionHash =
   ExecutionHashBase<"52b63feb890fb08f7e30cb5f74fd4aab26cb6e501d50914fb8766c4e12d14309">;
 export type ProfileHash =
@@ -1019,6 +1019,9 @@ export namespace Models {
     passwordHash: FieldOutputTypes["public"]["User"]["passwordHash"];
     platformRole: FieldOutputTypes["public"]["User"]["platformRole"];
     updatedAt: FieldOutputTypes["public"]["User"]["updatedAt"];
+    verificationEmailLastSentAt: FieldOutputTypes["public"]["User"]["verificationEmailLastSentAt"];
+    verificationEmailSentCount: FieldOutputTypes["public"]["User"]["verificationEmailSentCount"];
+    verificationEmailWindowStartedAt: FieldOutputTypes["public"]["User"]["verificationEmailWindowStartedAt"];
     assignedConversations: public_Conversation[];
     assignedTickets: public_Ticket[];
     emailTokens: public_EmailToken[];
@@ -3392,6 +3395,30 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly verificationEmailLastSentAt: {
+                  readonly dataType: "pg/timestamptz";
+                  readonly codecId: "pg/timestamptz-date@1";
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly verificationEmailSentCount: {
+                  readonly dataType: "pg/int4";
+                  readonly codecId: "pg/int4@1";
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: "literal";
+                    readonly value: DefaultLiteralValue<"pg/int4@1", 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly verificationEmailWindowStartedAt: {
+                  readonly dataType: "pg/timestamptz";
+                  readonly codecId: "pg/timestamptz-date@1";
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ["id"] };
               uniques: readonly [{ readonly columns: readonly ["email"] }];
@@ -5740,6 +5767,26 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly verificationEmailLastSentAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: "scalar";
+                  readonly codecId: "pg/timestamptz-date@1";
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly verificationEmailSentCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: "scalar"; readonly codecId: "pg/int4@1" };
+              };
+              readonly verificationEmailWindowStartedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: "scalar";
+                  readonly codecId: "pg/timestamptz-date@1";
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
             };
             readonly relations: {
               readonly assignedConversations: {
@@ -5812,6 +5859,15 @@ type ContractBase = Omit<
                 readonly passwordHash: { readonly column: "passwordHash" };
                 readonly platformRole: { readonly column: "platformRole" };
                 readonly updatedAt: { readonly column: "updatedAt" };
+                readonly verificationEmailLastSentAt: {
+                  readonly column: "verificationEmailLastSentAt";
+                };
+                readonly verificationEmailSentCount: {
+                  readonly column: "verificationEmailSentCount";
+                };
+                readonly verificationEmailWindowStartedAt: {
+                  readonly column: "verificationEmailWindowStartedAt";
+                };
               };
             };
           };

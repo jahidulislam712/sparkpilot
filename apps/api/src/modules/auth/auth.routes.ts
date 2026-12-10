@@ -7,12 +7,17 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
   updateProfileSchema,
   verifyEmailSchema,
 } from "@sparkpilot/shared";
 
-export function createAuthRouter(controller: AuthController, authenticate: RequestHandler): Router {
+export function createAuthRouter(
+  controller: AuthController,
+  authenticate: RequestHandler,
+  authRateLimit: RequestHandler,
+): Router {
   const router = Router();
 
   router.post("/register", validate({ body: registerSchema }), controller.register);
@@ -40,6 +45,12 @@ export function createAuthRouter(controller: AuthController, authenticate: Reque
   );
   router.post("/reset-password", validate({ body: resetPasswordSchema }), controller.resetPassword);
   router.post("/verify-email", validate({ body: verifyEmailSchema }), controller.verifyEmail);
+  router.post(
+    "/resend-verification",
+    authRateLimit,
+    validate({ body: resendVerificationSchema }),
+    controller.resendVerification,
+  );
 
   return router;
 }

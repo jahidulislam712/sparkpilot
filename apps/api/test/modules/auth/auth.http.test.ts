@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   createDatabaseClient,
   DuplicateEmailError,
+  ExpiredEmailVerificationTokenError,
   UsedEmailVerificationTokenError,
   type AuthRepository,
   type RegisterAccountInput,
@@ -17,15 +18,13 @@ const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
 );
 const registrationResponse = {
-  user: { id: "user-1", email: "ada@example.com", name: "Ada", emailVerified: false },
-  organization: { id: "org-1", name: "Analytical Engines", slug: "analytical-engines-a1b2c3" },
+  user: { id: "user-1", email: "ada@example.com", name: "Ada" },
 };
 
 const validRequest = {
   email: " ADA@EXAMPLE.COM ",
   name: " Ada ",
   password: "correct horse battery",
-  organizationName: "Analytical Engines",
 };
 
 const createTestMailer = () => ({ send: vi.fn().mockResolvedValue(undefined) });
@@ -49,6 +48,9 @@ function createTestAuthService(overrides: Partial<AuthService> = {}): AuthServic
     forgotPassword: vi.fn(),
     resetPassword: vi.fn(),
     verifyEmail: vi.fn(),
+    resendVerification: vi.fn().mockResolvedValue({
+      message: "If the account needs verification, an email has been sent.",
+    }),
     ...overrides,
   };
 }
@@ -71,6 +73,7 @@ describe("POST /api/v1/auth/register", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -113,6 +116,7 @@ describe("POST /api/v1/auth/register", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -161,6 +165,19 @@ describe("POST /api/v1/auth/register", () => {
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
     expect(authService.register).not.toHaveBeenCalled();
   });
+
+  it("rejects organizationName because registration is account-only", async () => {
+    const authService = createTestAuthService();
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ ...validRequest, organizationName: "Analytical Engines" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(authService.register).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/v1/auth/verify-email", () => {
@@ -174,6 +191,7 @@ describe("POST /api/v1/auth/verify-email", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn().mockResolvedValue(undefined),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -212,6 +230,7 @@ describe("POST /api/v1/auth/verify-email", () => {
       consumeEmailVerificationToken: vi
         .fn()
         .mockRejectedValue(new UsedEmailVerificationTokenError()),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -235,7 +254,46 @@ describe("POST /api/v1/auth/verify-email", () => {
       .send({ token: "reused-verification-token" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("INVALID_EMAIL_VERIFICATION_TOKEN");
+    expect(response.body.error.code).toBe("VERIFICATION_TOKEN_INVALID");
+  });
+
+  it("returns 410 for an expired verification token", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      consumeEmailVerificationToken: vi
+        .fn()
+        .mockRejectedValue(new ExpiredEmailVerificationTokenError()),
+      replaceEmailVerificationToken: vi.fn(),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
+    } satisfies AuthRepository;
+    const app = createApp({}, undefined, {
+      database,
+      services: {
+        auth: createAuthService({
+          authRepository,
+          mailer: createTestMailer(),
+          accessToken: accessTokenConfig,
+          webAppUrl,
+          refreshTokenDays,
+        }),
+      },
+    });
+
+    const response = await request(app)
+      .post("/api/v1/auth/verify-email")
+      .send({ token: "expired-verification-token" });
+
+    expect(response.status).toBe(410);
+    expect(response.body.error.code).toBe("VERIFICATION_TOKEN_EXPIRED");
   });
 
   it("validates token presence before calling the service", async () => {
@@ -262,6 +320,38 @@ describe("POST /api/v1/auth/verify-email", () => {
   });
 });
 
+describe("POST /api/v1/auth/resend-verification", () => {
+  it("returns 202 for a valid email and keeps the response generic", async () => {
+    const authService = createTestAuthService();
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/resend-verification")
+      .send({ email: " UNKNOWN@EXAMPLE.COM " });
+
+    expect(response.status).toBe(202);
+    expect(response.body).toEqual({
+      message: "If the account needs verification, an email has been sent.",
+    });
+    expect(authService.resendVerification).toHaveBeenCalledWith({
+      email: "unknown@example.com",
+    });
+  });
+
+  it("rejects invalid email input before calling the service", async () => {
+    const authService = createTestAuthService();
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/resend-verification")
+      .send({ email: "not-an-email" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(authService.resendVerification).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/v1/auth/login", () => {
   it("returns 401 for a wrong password", async () => {
     const authRepository = {
@@ -280,6 +370,7 @@ describe("POST /api/v1/auth/login", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -324,6 +415,7 @@ describe("POST /api/v1/auth/login", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -371,6 +463,7 @@ describe("POST /api/v1/auth/login", () => {
       createLoginSession: vi.fn().mockResolvedValue(true),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -417,6 +510,7 @@ describe("POST /api/v1/auth/refresh", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -462,6 +556,7 @@ describe("POST /api/v1/auth/refresh", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "reused" }),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),

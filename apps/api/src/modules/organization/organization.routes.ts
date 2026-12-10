@@ -1,0 +1,129 @@
+import { Router, type RequestHandler } from "express";
+import type { OrganizationController } from "./organization.controller.js";
+import {
+  acceptOrganizationInvitationSchema,
+  acceptInvitationWithSignupSchema,
+  changeOrganizationMemberRoleSchema,
+  createOrganizationSchema,
+  createOrganizationInvitationSchema,
+  organizationParamsSchema,
+  organizationInvitationParamsSchema,
+  organizationMemberParamsSchema,
+  Permission,
+  previewOrganizationInvitationSchema,
+  updateOrganizationSchema,
+} from "@sparkpilot/shared";
+import { validate } from "../../middleware/validate.js";
+
+export interface OrganizationGuards {
+  authenticate: RequestHandler;
+  loadOrganization: RequestHandler;
+  requirePermission: (permission: Permission) => RequestHandler;
+  authRateLimit?: RequestHandler;
+}
+
+export function createOrganizationRouter(
+  controller: OrganizationController,
+  guards: OrganizationGuards,
+): Router {
+  const router = Router();
+  const authRateLimit = guards.authRateLimit ?? ((_request, _response, next) => next());
+
+  router.get("/", guards.authenticate, controller.listMine);
+  router.post(
+    "/",
+    guards.authenticate,
+    validate({ body: createOrganizationSchema }),
+    controller.create,
+  );
+
+  router.post(
+    "/invitations/accept",
+    guards.authenticate,
+    validate({ body: acceptOrganizationInvitationSchema }),
+    controller.acceptInvitation,
+  );
+  router.post(
+    "/invitations/preview",
+    authRateLimit,
+    validate({ body: previewOrganizationInvitationSchema }),
+    controller.previewInvitation,
+  );
+  router.post(
+    "/invitations/accept-with-signup",
+    authRateLimit,
+    validate({ body: acceptInvitationWithSignupSchema }),
+    controller.acceptInvitationWithSignup,
+  );
+
+  router.post(
+    "/:orgId/invitations",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_INVITE),
+    validate({ body: createOrganizationInvitationSchema }),
+    controller.createInvitation,
+  );
+  router.get(
+    "/:orgId/invitations",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_READ),
+    controller.listInvitations,
+  );
+  router.delete(
+    "/:orgId/invitations/:invitationId",
+    guards.authenticate,
+    validate({ params: organizationInvitationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_INVITE),
+    controller.revokeInvitation,
+  );
+
+  router.get(
+    "/:orgId/members",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_READ),
+    controller.listMembers,
+  );
+  router.patch(
+    "/:orgId/members/:memberId",
+    guards.authenticate,
+    validate({ params: organizationMemberParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_CHANGE_ROLE),
+    validate({ body: changeOrganizationMemberRoleSchema }),
+    controller.changeMemberRole,
+  );
+  router.delete(
+    "/:orgId/members/:memberId",
+    guards.authenticate,
+    validate({ params: organizationMemberParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_REMOVE),
+    controller.removeMember,
+  );
+
+  router.get(
+    "/:orgId",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.ORGANIZATION_READ),
+    controller.get,
+  );
+  router.patch(
+    "/:orgId",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.ORGANIZATION_UPDATE),
+    validate({ body: updateOrganizationSchema }),
+    controller.update,
+  );
+  return router;
+}

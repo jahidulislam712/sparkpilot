@@ -1,22 +1,22 @@
-import { Router, type RequestHandler } from "express";
+import { Router } from "express";
 
 import type { Services } from "../container.js";
 import { createAuthModule } from "../modules/auth/auth.module.js";
+import type { Guards } from "../middleware/guards.js";
+import { createOrganizationModule } from "../modules/organization/organization.module.js";
 
-export function createApiRouter(services: Services, authenticate: RequestHandler): Router {
+export function createApiRouter(services: Services, guards: Guards): Router {
   const router = Router();
 
-  router.use("/auth", createAuthModule(services.auth, authenticate));
-
-  // router.use(
-  //   "/conversations",
-  //   createConversationModule(services.conversations),
-  // );
-
-  // router.use(
-  //   "/billing",
-  //   createBillingModule(services.billing),
-  // );
-
+  router.use("/auth", createAuthModule(services.auth, guards.authenticate, guards.authRateLimit));
+  router.use(
+    "/orgs",
+    createOrganizationModule(
+      services.organization,
+      services.invitation,
+      guards,
+      services.membership,
+    ),
+  );
   return router;
 }

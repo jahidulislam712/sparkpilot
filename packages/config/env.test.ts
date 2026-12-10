@@ -40,6 +40,7 @@ describe("parseEnv", () => {
     expect(env.RATE_LIMIT_DURATION_SECONDS).toBe(60);
     expect(env.AUTH_RATE_LIMIT_POINTS).toBe(10);
     expect(env.AUTH_RATE_LIMIT_DURATION_SECONDS).toBe(60);
+    expect(env.REFRESH_TOKEN_COOKIE_PATH).toBe("/api/v1/auth");
   });
 
   it("rejects invalid environment values", () => {

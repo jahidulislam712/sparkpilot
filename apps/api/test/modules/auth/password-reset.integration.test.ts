@@ -31,8 +31,6 @@ function createInput(suffix: string): RegisterAccountInput {
     email: `password-reset-${suffix}@example.test`,
     name: "Password Reset Test",
     passwordHash: "$argon2id$test-hash",
-    organizationName: "Password Reset Test Organization",
-    organizationSlug: `password-reset-${suffix}`,
     emailVerificationTokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
     emailVerificationExpiresAt: new Date(Date.now() + 60_000),
   };
@@ -60,7 +58,9 @@ async function waitForResetToken(email: string): Promise<string> {
     if (response.ok) {
       const body = await response.text();
       const actionUrl = body.match(/Reset password: (\S+)/)?.[1];
-      const token = actionUrl ? new URL(actionUrl).searchParams.get("token") : null;
+      const token = actionUrl
+        ? decodeURIComponent(new URL(actionUrl).hash.replace(/^#token=/, ""))
+        : null;
       if (!token) {
         throw new Error("Mailpit password reset email did not include an action link");
       }

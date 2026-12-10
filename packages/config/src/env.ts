@@ -32,6 +32,11 @@ const envSchema = z
     JWT_SECRET: z.string().min(32).optional(),
     ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
     REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
+    REFRESH_TOKEN_COOKIE_NAME: z.string().default("sparkpilot_refresh"),
+    REFRESH_TOKEN_COOKIE_PATH: z
+      .string()
+      .startsWith("/", "Cookie path must start with /")
+      .default("/api/v1/auth"),
     EMAIL_MODE: z.enum(["smtp", "console"]).default("console"),
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: optionalPort,

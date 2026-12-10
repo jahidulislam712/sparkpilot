@@ -18,6 +18,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
+  ResendVerificationInput,
   ResetPasswordInput,
   UpdateProfileInput,
   VerifyEmailInput,
@@ -27,7 +28,7 @@ import { verifyEmailMessage } from "./verify-email.message.js";
 import { passwordResetMessage } from "./password-reset.message.js";
 import { createAccessToken, type AccessTokenConfig } from "./access-token.js";
 
-interface AuthUser {
+export interface AuthUser {
   id: string;
   email: string;
   name: string;
@@ -45,9 +46,11 @@ export interface AuthService {
   forgotPassword(input: ForgotPasswordInput): Promise<void>;
   resetPassword(input: ResetPasswordInput): Promise<void>;
   verifyEmail(input: VerifyEmailInput): Promise<void>;
+  resendVerification(input: ResendVerificationInput): Promise<{ message: string }>;
+  createSessionForUser?(user: AuthUser): Promise<AuthLoginResult>;
 }
 
-interface AuthLoginResult {
+export interface AuthLoginResult {
   user: AuthUser;
   accessToken: string;
   tokenType: "Bearer";
@@ -77,19 +80,6 @@ interface AuthServiceDeps {
   accessToken: AccessTokenConfig;
   refreshTokenDays: number;
   webAppUrl: string;
-}
-
-// Organization slug
-function organizationSlug(name: string): string {
-  const base = name
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
-
-  return `${base || "organization"}-${randomBytes(6).toString("hex")}`;
 }
 
 function hashEmailVerificationToken(token: string): string {
@@ -144,7 +134,32 @@ export function createAuthService({
   refreshTokenDays,
   webAppUrl,
 }: AuthServiceDeps): AuthService {
+  const createSessionForUser = async (user: AuthUser): Promise<AuthLoginResult> => {
+    const { token, expiresIn } = await createAccessToken(user.id, accessToken);
+    const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
+    if (
+      !(await authRepository.createLoginSession({
+        userId: user.id,
+        familyId: randomUUID(),
+        tokenHash: refreshToken.tokenHash,
+        expiresAt: refreshToken.expiresAt,
+      }))
+    ) {
+      throw new AppError(403, "LOGIN_NOT_ALLOWED", "Account cannot log in");
+    }
+
+    return {
+      user: { id: user.id, email: user.email, name: user.name },
+      accessToken: token,
+      tokenType: "Bearer",
+      expiresIn,
+      refreshToken: refreshToken.token,
+      refreshTokenMaxAge: refreshToken.maxAge,
+    };
+  };
+
   return {
+    createSessionForUser,
     async register(input) {
       const verificationToken = randomBytes(32).toString("base64url");
       const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -154,8 +169,6 @@ export function createAuthService({
           email: input.email,
           name: input.name,
           passwordHash: await hashPassword(input.password),
-          organizationName: input.organizationName,
-          organizationSlug: organizationSlug(input.organizationName),
           emailVerificationTokenHash: hashEmailVerificationToken(verificationToken),
           emailVerificationExpiresAt: verificationExpiresAt,
         });
@@ -197,27 +210,7 @@ export function createAuthService({
         );
       }
 
-      const { token, expiresIn } = await createAccessToken(user.id, accessToken);
-      const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
-      if (
-        !(await authRepository.createLoginSession({
-          userId: user.id,
-          familyId: randomUUID(),
-          tokenHash: refreshToken.tokenHash,
-          expiresAt: refreshToken.expiresAt,
-        }))
-      ) {
-        throw new AppError(403, "LOGIN_NOT_ALLOWED", "Account cannot log in");
-      }
-
-      return {
-        user: { id: user.id, email: user.email, name: user.name },
-        accessToken: token,
-        tokenType: "Bearer",
-        expiresIn,
-        refreshToken: refreshToken.token,
-        refreshTokenMaxAge: refreshToken.maxAge,
-      };
+      return createSessionForUser({ id: user.id, email: user.email, name: user.name });
     },
 
     async refresh(presentedToken) {
@@ -340,19 +333,57 @@ export function createAuthService({
       try {
         await authRepository.consumeEmailVerificationToken(hashEmailVerificationToken(input.token));
       } catch (error) {
+        if (error instanceof ExpiredEmailVerificationTokenError) {
+          throw new AppError(
+            410,
+            "VERIFICATION_TOKEN_EXPIRED",
+            "Email verification token has expired",
+          );
+        }
         if (
           error instanceof InvalidEmailVerificationTokenError ||
-          error instanceof ExpiredEmailVerificationTokenError ||
           error instanceof UsedEmailVerificationTokenError
         ) {
           throw new AppError(
             400,
-            "INVALID_EMAIL_VERIFICATION_TOKEN",
-            "Email verification token is invalid, expired, or already used",
+            "VERIFICATION_TOKEN_INVALID",
+            "Email verification token is invalid",
           );
         }
         throw error;
       }
+    },
+
+    async resendVerification(input) {
+      const user = await authRepository.findUserByEmail(input.email);
+      if (!user || user.emailVerifiedAt || user.disabledAt) {
+        return {
+          message: "If the account needs verification, an email has been sent.",
+        };
+      }
+
+      const token = randomBytes(32).toString("base64url");
+      const now = new Date();
+      const sent = await authRepository.replaceEmailVerificationToken({
+        userId: user.id,
+        tokenHash: hashEmailVerificationToken(token),
+        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        now,
+        minIntervalSeconds: 60,
+      });
+      if (!sent) {
+        return {
+          message: "If the account needs verification, an email has been sent.",
+        };
+      }
+
+      await mailer.send({
+        to: input.email,
+        ...verifyEmailMessage({ token, webAppUrl }),
+      });
+      return {
+        message: "If the account needs verification, an email has been sent.",
+      };
     },
   };
 }

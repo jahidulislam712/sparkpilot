@@ -1,19 +1,15 @@
-import { MemberRole } from "@sparkpilot/shared";
 import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface RegisterAccountInput {
   email: string;
   name: string;
   passwordHash: string;
-  organizationName: string;
-  organizationSlug: string;
   emailVerificationTokenHash: string;
   emailVerificationExpiresAt: Date;
 }
 
 export interface RegisteredAccount {
-  user: { id: string; email: string; name: string; emailVerified: boolean };
-  organization: { id: string; name: string; slug: string };
+  user: { id: string; email: string; name: string };
 }
 
 export interface UserWithPasswordHash {
@@ -54,6 +50,14 @@ export interface CreatePasswordResetTokenInput {
   email: string;
   tokenHash: string;
   expiresAt: Date;
+}
+
+export interface ReplaceEmailVerificationTokenInput {
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  now: Date;
+  minIntervalSeconds: number;
 }
 
 export interface ConsumePasswordResetTokenInput {
@@ -136,6 +140,7 @@ export interface AuthRepository {
   revokeAllRefreshTokens(tokenHash: string): Promise<void>;
   createPasswordResetToken(input: CreatePasswordResetTokenInput): Promise<boolean>;
   consumePasswordResetToken(input: ConsumePasswordResetTokenInput): Promise<void>;
+  replaceEmailVerificationToken(input: ReplaceEmailVerificationTokenInput): Promise<boolean>;
   consumeEmailVerificationToken(tokenHash: string): Promise<void>;
 }
 
@@ -152,19 +157,6 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
             passwordHash: input.passwordHash,
           });
 
-          // create organization
-          const organization = await tx.orm.public.Organization.create({
-            name: input.organizationName,
-            slug: input.organizationSlug,
-          });
-
-          // create membership
-          await tx.orm.public.Membership.create({
-            userId: user.id,
-            organizationId: organization.id,
-            role: MemberRole.OWNER,
-          });
-
           await tx.orm.public.EmailToken.create({
             userId: user.id,
             type: "VERIFY_EMAIL",
@@ -173,8 +165,7 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
           });
 
           return {
-            user: { id: user.id, email: user.email, name: user.name, emailVerified: false },
-            organization: { id: organization.id, name: organization.name, slug: organization.slug },
+            user: { id: user.id, email: user.email, name: user.name },
           };
         });
       } catch (error) {
@@ -401,6 +392,61 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
           userId: token.userId,
           revokedAt: null,
         }).updateAll({ revokedAt: now });
+      });
+    },
+
+    async replaceEmailVerificationToken(input) {
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User.whereUnique({ id: input.userId })
+          .select(
+            "id",
+            "emailVerifiedAt",
+            "disabledAt",
+            "verificationEmailSentCount",
+            "verificationEmailWindowStartedAt",
+            "verificationEmailLastSentAt",
+          )
+          .forUpdate()
+          .first();
+        if (!user || user.emailVerifiedAt || user.disabledAt) {
+          return false;
+        }
+
+        if (
+          user.verificationEmailLastSentAt &&
+          user.verificationEmailLastSentAt.getTime() + input.minIntervalSeconds * 1000 >
+            input.now.getTime()
+        ) {
+          return false;
+        }
+
+        const windowStartedAt =
+          user.verificationEmailWindowStartedAt &&
+          user.verificationEmailWindowStartedAt.getTime() + 24 * 60 * 60 * 1000 >
+            input.now.getTime()
+            ? user.verificationEmailWindowStartedAt
+            : input.now;
+        const sentCount = windowStartedAt === input.now ? 0 : user.verificationEmailSentCount;
+        if (sentCount >= 5) {
+          return false;
+        }
+
+        await tx.orm.public.EmailToken.where({
+          userId: input.userId,
+          type: "VERIFY_EMAIL",
+        }).deleteAll();
+        await tx.orm.public.EmailToken.create({
+          userId: input.userId,
+          type: "VERIFY_EMAIL",
+          tokenHash: input.tokenHash,
+          expiresAt: input.expiresAt,
+        });
+        await tx.orm.public.User.whereUnique({ id: input.userId }).update({
+          verificationEmailSentCount: sentCount + 1,
+          verificationEmailWindowStartedAt: windowStartedAt,
+          verificationEmailLastSentAt: input.now,
+        });
+        return true;
       });
     },
 

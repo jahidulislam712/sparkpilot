@@ -31,7 +31,7 @@ function fieldErrors(error: unknown): unknown {
 
 export function validate(schemas: ValidationSchemas): RequestHandler {
   return (request: Request, _response: Response, next: NextFunction) => {
-    const validated: ValidatedRequestData = {};
+    const validated: ValidatedRequestData = { ...request.validated };
 
     for (const [source, schema] of Object.entries(schemas)) {
       if (!schema) {
@@ -71,4 +71,12 @@ export function getValidatedBody<T>(request: Request): T {
     throw new Error("Validated request body is missing");
   }
   return body as T;
+}
+
+export function getValidatedParams<T>(request: Request): T {
+  const params = request.validated?.params;
+  if (params === undefined) {
+    throw new Error("Validated request params are missing");
+  }
+  return params as T;
 }

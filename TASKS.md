@@ -182,24 +182,24 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 5: Tenancy and authorization
 
 ### P5-01 Permission map
-- [ ] In `packages/shared`: roles, permissions, role→permission matrix, `can(role, permission)`
+- [x] In `packages/shared`: roles, permissions, role→permission matrix, `can(role, permission)`
 **Test:** table-driven matrix test.
 
 ### P5-02 `loadOrg` and `requirePermission`
-- [ ] `/orgs/:orgId/...` routes: verify membership, attach `req.org` + role, reject soft-deleted or suspended orgs; `requirePermission('x:y')`
-- [ ] Route-inventory test: every mounted route declares its guard
+- [x] `/orgs/:orgId/...` routes: verify membership, attach `req.org` + role, reject soft-deleted or suspended orgs; `requirePermission('x:y')`
+- [x] Route-inventory test: every mounted route declares its guard
 **Done:** user A cannot reach org B even with a valid token.
 
 ### P5-03 Organization endpoints
-- [ ] Create, list mine, get, update name/slug
+- [x] Create, list mine, get, update name/slug
 **Test:** isolation + permission tests.
 
 ### P5-04 Invitations
-- [ ] Invite by email (hashed expiring token), accept, revoke, list pending
+- [x] Invite by email (hashed expiring token), accept, revoke, list pending
 **Test:** flow via Mailpit.
 
 ### P5-05 Member management
-- [ ] Change role, remove member; the last OWNER cannot be removed or demoted
+- [x] List members, change role, remove member; the last OWNER cannot be removed or demoted
 **Test:** role matrix and last-owner guard.
 
 ### P5-06 Audit log

@@ -3786,6 +3786,33 @@
                     "precision": 3
                   }
                 }
+              },
+              "verificationEmailLastSentAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "verificationEmailSentCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "verificationEmailWindowStartedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
               }
             },
             "relations": {
@@ -3876,6 +3903,15 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "verificationEmailLastSentAt": {
+                  "column": "verificationEmailLastSentAt"
+                },
+                "verificationEmailSentCount": {
+                  "column": "verificationEmailSentCount"
+                },
+                "verificationEmailWindowStartedAt": {
+                  "column": "verificationEmailWindowStartedAt"
                 }
               },
               "namespaceId": "public",
@@ -6768,6 +6804,31 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "verificationEmailLastSentAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "verificationEmailSentCount": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "verificationEmailWindowStartedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [],
@@ -6985,7 +7046,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1dffe67b65399b877e1f34a047e62f0afa3b8c3f4f0452569e268f8916a0396c"
+    "storageHash": "18a9e3dd474baf9cd8fbc5379b8676f274a846ffebae9a754cda24f8a1ee30b1"
   },
   "execution": {
     "executionHash": "52b63feb890fb08f7e30cb5f74fd4aab26cb6e501d50914fb8766c4e12d14309",

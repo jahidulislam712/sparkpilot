@@ -78,10 +78,20 @@
 
 - Added validated registration with normalized email, Argon2id hashing, and separate route, controller, and service layers.
 - Injected one startup database client into API services and readiness checks; closed it on shutdown.
+
+## Invitation signup
+
+- Added public invitation preview and signup acceptance routes with strict token hashing and shared session creation.
+- Added transactional invitation signup that creates one verified user and membership without creating an organization.
 - Made `DATABASE_URL` required and tested duplicate-email conflicts and transaction rollback.
 - Updated auth and rate-limit tests to use service dependencies and `/api/v1` routes.
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.
 - Excluded optional build-tool dependencies from API production deploy to omit TypeScript’s vulnerable Go compiler binary.
+
+## Account and organization bootstrap separation
+
+- Registration now creates only the user and email verification token; organization membership starts through `POST /api/v1/orgs`.
+- Organization creation generates normalized random-suffix slugs and atomically creates the owner membership.
 
 ## P4-02: Email sender and verification
 
@@ -113,6 +123,40 @@
 
 - Added bearer-token authentication with typed request identity and protected profile endpoints.
 - Added profile name updates and verified password changes with atomic refresh-session revocation.
+
+## P5-01: Permission map
+
+- Added shared permission identifiers and role-to-permission matrix; owners hold full access, admins cannot delete organizations or manage billing.
+- Added table-driven role matrix tests and a database contract check for shared `MemberRole` values.
+
+## P5-02: Organization authorization
+
+- Added organization membership loading that hides non-member, suspended, and soft-deleted organizations.
+- Added typed `req.org`, permission guards, guarded route registration, and tenant-isolation coverage.
+- Completed shared guard factory and organization route wiring for collection and tenant organization endpoints.
+
+## P5-03: Organization endpoints
+
+- Added create/list/get/update endpoints; creation assigns authenticated user as owner and lists exclude inactive organizations.
+- Added slug validation and conflict handling, plus repository integration and tenant permission tests.
+
+## P5-04: Organization invitations
+
+- Added permission-guarded invitation create/list/revoke endpoints and authenticated acceptance with verified-email matching.
+- Added SHA-256 token storage, seven-day expiry, reusable email template, and end-to-end Mailpit coverage.
+
+## P5-05: Member management
+
+- Added guarded role-change and removal endpoints with shared member role validation.
+- Added tenant member listing with `MEMBERS_READ` permission and `{ data, meta }` response shape.
+- Protected the last organization owner in transactional repository operations.
+- Added API, service, role-matrix, and real-Postgres repository regression tests.
+
+## Email verification resend
+
+- Added public resend verification API with a 60-second cooldown and 5-email daily cap.
+- Resends replace verification tokens transactionally and send links with tokens in URL fragments.
+- Separated expired verification errors from invalid or used verification tokens.
 
 ## Database integration test execution
 
