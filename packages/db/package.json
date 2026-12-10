@@ -23,7 +23,8 @@
     "db:migrate": "prisma db migrate",
     "db:migrate:show": "prisma db migrate --show",
     "db:migrate:check": "prisma migration check",
-    "db:status": "prisma migration status"
+    "db:status": "prisma migration status",
+    "db:seed": "tsx src/scripts/promote-first-platform-admin.ts"
   },
   "dependencies": {
     "@prisma/orm-extension-pgvector": "8.0.0-rc.25",

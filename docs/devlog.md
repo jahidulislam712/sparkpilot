@@ -169,3 +169,8 @@
 - Corrected account integration tests to call the exported auth repository API.
 - Added a CI PostgreSQL service and initialized its schema so integration tests run instead of skipping.
 - Passed database URLs through Turbo's test task environment filter.
+
+## P6-01: Platform admin guard and bootstrap
+
+- Added platform-role middleware that rejects missing, disabled, or non-admin users with 403.
+- Serialized first-admin bootstrap with a transaction advisory lock; require verified, enabled users and write system audit records.

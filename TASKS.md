@@ -219,7 +219,7 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 6: Platform admin (required actor)
 
 ### P6-01 Platform admin guard and bootstrap
-- [ ] `requirePlatformAdmin`; script/seed to promote the first admin; admin actions always write `AuditLog` with `actorType=platform_admin`
+- [x] `requirePlatformAdmin`; script/seed to promote the first admin; admin actions always write `AuditLog` with `actorType=platform_admin`
 **Test:** normal user gets 403.
 
 ### P6-02 Organizations (admin API)
