@@ -203,7 +203,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** role matrix and last-owner guard.
 
 ### P5-06 Audit log
-- [ ] `audit.record()` on sensitive actions; `GET /orgs/:orgId/audit-logs` (owner/admin, paginated)
+- [x] `audit.record()` on sensitive actions; `GET /orgs/:orgId/audit-logs` (owner/admin, paginated)
 **Done:** invites, role changes, bot deletes are logged.
 
 ### P5-07 Organization soft delete and restore

@@ -9,6 +9,7 @@ import type { AuthService } from "../../../src/modules/auth/auth.service.js";
 import type { InvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 import type { OrganizationService } from "../../../src/modules/organization/organization.service.js";
 import type { MembershipService } from "../../../src/modules/organization/membership.service.js";
+import type { AuditService } from "../../../src/modules/audit/audit.service.js";
 
 const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
@@ -33,6 +34,7 @@ function createAuthServiceStub(): AuthService {
     forgotPassword: vi.fn(),
     resetPassword: vi.fn(),
     verifyEmail: vi.fn(),
+    resendVerification: vi.fn(),
   };
 }
 
@@ -92,6 +94,21 @@ function createApplication(role = MemberRole.OWNER) {
     }),
     remove: vi.fn().mockResolvedValue(undefined),
   };
+  const auditService: AuditService = {
+    record: vi.fn(),
+    listForOrganization: vi.fn().mockResolvedValue({
+      data: [],
+      pagination: {
+        mode: "page",
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    }),
+  };
   const app = createApp({ NODE_ENV: "test", JWT_SECRET: secret }, undefined, {
     database,
     services: {
@@ -99,6 +116,7 @@ function createApplication(role = MemberRole.OWNER) {
       organization: organizationService,
       invitation: invitationService,
       membership: membershipService,
+      audit: auditService,
       organizationAccessRepository,
     },
   });
@@ -108,6 +126,7 @@ function createApplication(role = MemberRole.OWNER) {
     organizationService,
     invitationService,
     membershipService,
+    auditService,
     organizationAccessRepository,
   };
 }
@@ -344,7 +363,11 @@ describe("tenant organization routes", () => {
       .send({ token: "secret-invitation-token" });
 
     expect(revoked.status).toBe(200);
-    expect(invitationService.revoke).toHaveBeenCalledWith(organization.id, "invitation-1");
+    expect(invitationService.revoke).toHaveBeenCalledWith(
+      organization.id,
+      "invitation-1",
+      "user-1",
+    );
     expect(accepted.status).toBe(200);
     expect(invitationService.accept).toHaveBeenCalledWith("user-1", {
       token: "secret-invitation-token",
@@ -408,11 +431,37 @@ describe("tenant organization routes", () => {
 
     expect(changed.body).toEqual({ userId: "user-2", role: MemberRole.ADMIN });
     expect(changed.status).toBe(200);
-    expect(membershipService.changeRole).toHaveBeenCalledWith(organization.id, "user-2", {
-      role: MemberRole.ADMIN,
-    });
+    expect(membershipService.changeRole).toHaveBeenCalledWith(
+      organization.id,
+      "user-2",
+      { role: MemberRole.ADMIN },
+      "user-1",
+    );
     expect(removed.status).toBe(204);
-    expect(membershipService.remove).toHaveBeenCalledWith(organization.id, "user-2");
+    expect(membershipService.remove).toHaveBeenCalledWith(organization.id, "user-2", "user-1");
+  });
+
+  it("lists audit logs only for owners and admins", async () => {
+    const owner = createApplication(MemberRole.OWNER);
+    const ownerToken = await bearerToken();
+    const listed = await request(owner.app)
+      .get(`/api/v1/orgs/${organization.id}/audit-logs?page=1&limit=20`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+
+    expect(listed.status).toBe(200);
+    expect(owner.auditService.listForOrganization).toHaveBeenCalledWith(
+      organization.id,
+      expect.objectContaining({ page: 1, limit: 20 }),
+    );
+
+    const agent = createApplication(MemberRole.AGENT);
+    const agentToken = await bearerToken();
+    const denied = await request(agent.app)
+      .get(`/api/v1/orgs/${organization.id}/audit-logs`)
+      .set("Authorization", `Bearer ${agentToken}`);
+
+    expect(denied.status).toBe(403);
+    expect(agent.auditService.listForOrganization).not.toHaveBeenCalled();
   });
 
   it("validates member roles and denies member management without permission", async () => {

@@ -26,6 +26,7 @@ import type { Mailer } from "../../infrastructure/mailer.js";
 import { organizationInvitationMessage } from "./organization-invitation.message.js";
 import { hashPassword } from "../auth/password.js";
 import type { AuthService } from "../auth/auth.service.js";
+import type { AuditService } from "../audit/audit.service.js";
 
 const INVITATION_TTL_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
 
@@ -37,7 +38,11 @@ export interface InvitationService {
     input: CreateOrganizationInvitationInput,
   ): Promise<OrganizationInvitationResource>;
   listPending(organizationId: string): Promise<OrganizationInvitationResource[]>;
-  revoke(organizationId: string, invitationId: string): Promise<OrganizationInvitationResource>;
+  revoke(
+    organizationId: string,
+    invitationId: string,
+    actorId?: string,
+  ): Promise<OrganizationInvitationResource>;
   accept(
     userId: string,
     input: AcceptOrganizationInvitationInput,
@@ -53,6 +58,7 @@ interface InvitationServiceDependencies {
   mailer: Mailer;
   webAppUrl: string;
   auth?: Pick<AuthService, "createSessionForUser">;
+  audit?: AuditService;
 }
 
 function hashInvitationToken(token: string): string {
@@ -77,6 +83,7 @@ export function createInvitationService({
   mailer,
   webAppUrl,
   auth,
+  audit,
 }: InvitationServiceDependencies): InvitationService {
   return {
     async create(organizationId, organizationName, invitedById, input) {
@@ -97,6 +104,14 @@ export function createInvitationService({
         mapCreateError(error);
       }
 
+      await audit?.record({
+        organizationId,
+        actorId: invitedById,
+        action: "invitation.created",
+        targetType: "invitation",
+        targetId: invitation.id,
+        metadata: { email: input.email, role: input.role },
+      });
       await mailer.send({
         to: input.email,
         ...organizationInvitationMessage({
@@ -113,7 +128,7 @@ export function createInvitationService({
       return repository.listPendingInvitations(organizationId, new Date());
     },
 
-    async revoke(organizationId, invitationId) {
+    async revoke(organizationId, invitationId, actorId) {
       const invitation = await repository.revokeInvitation(
         organizationId,
         invitationId,
@@ -122,16 +137,33 @@ export function createInvitationService({
       if (!invitation) {
         throw new AppError(404, "INVITATION_NOT_FOUND", "Pending invitation not found");
       }
+      await audit?.record({
+        organizationId,
+        actorId: actorId ?? null,
+        action: "invitation.revoked",
+        targetType: "invitation",
+        targetId: invitation.id,
+        metadata: { email: invitation.email },
+      });
       return invitation;
     },
 
     async accept(userId, input) {
       try {
-        return await repository.acceptInvitation({
+        const result = await repository.acceptInvitation({
           tokenHash: hashInvitationToken(input.token),
           userId,
           now: new Date(),
         });
+        await audit?.record({
+          organizationId: result.organizationId,
+          actorId: userId,
+          action: "invitation.accepted",
+          targetType: "user",
+          targetId: userId,
+          metadata: { role: result.role },
+        });
+        return result;
       } catch (error) {
         if (error instanceof OrganizationInvitationUnavailableError) {
           throw new AppError(400, "INVALID_INVITATION_TOKEN", "Invitation token is invalid");
@@ -184,6 +216,14 @@ export function createInvitationService({
           throw new Error("Auth session creator is unavailable");
         }
         const session = await auth.createSessionForUser(account.user);
+        await audit?.record({
+          organizationId: account.organizationId,
+          actorId: account.user.id,
+          action: "invitation.accepted",
+          targetType: "user",
+          targetId: account.user.id,
+          metadata: { role: account.role },
+        });
         return {
           ...session,
           organizationId: account.organizationId,

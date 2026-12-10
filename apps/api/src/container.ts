@@ -4,6 +4,7 @@ import {
   createOrganizationInvitationRepository,
   createOrganizationRepository,
   createOrganizationMembershipRepository,
+  createAuditRepository,
   type DatabaseClient,
   type OrganizationAccessRepository,
 } from "@sparkpilot/db";
@@ -23,6 +24,7 @@ import {
   createMembershipService,
   type MembershipService,
 } from "./modules/organization/membership.service.js";
+import { createAuditService, type AuditService } from "./modules/audit/audit.service.js";
 
 export interface Services {
   auth: AuthService;
@@ -30,6 +32,7 @@ export interface Services {
   organization: OrganizationService;
   invitation: InvitationService;
   membership: MembershipService;
+  audit: AuditService;
 }
 
 export function createServices(
@@ -42,6 +45,7 @@ export function createServices(
   const organizationRepository = createOrganizationRepository(database);
   const organizationInvitationRepository = createOrganizationInvitationRepository(database);
   const organizationMembershipRepository = createOrganizationMembershipRepository(database);
+  const auditRepository = createAuditRepository(database);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -71,6 +75,7 @@ export function createServices(
     });
 
   const organization = overrides.organization ?? createOrganizationService(organizationRepository);
+  const audit = overrides.audit ?? createAuditService(auditRepository);
   const invitation =
     overrides.invitation ??
     createInvitationService({
@@ -78,15 +83,21 @@ export function createServices(
       mailer,
       webAppUrl: config.WEB_APP_URL,
       auth,
+      audit,
     });
   const membership =
-    overrides.membership ?? createMembershipService(organizationMembershipRepository);
+    overrides.membership ??
+    createMembershipService({
+      repository: organizationMembershipRepository,
+      audit,
+    });
 
   return {
     auth,
     organization,
     invitation,
     membership,
+    audit,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

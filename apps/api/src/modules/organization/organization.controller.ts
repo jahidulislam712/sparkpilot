@@ -100,13 +100,18 @@ export function createOrganizationController(
   const changeMemberRole: RequestHandler = async (request, response) => {
     const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
     const input = getValidatedBody<ChangeOrganizationMemberRoleInput>(request);
-    const member = await membershipService.changeRole(getOrganizationId(request), memberId, input);
+    const member = await membershipService.changeRole(
+      getOrganizationId(request),
+      memberId,
+      input,
+      getUserId(request),
+    );
     response.status(200).json(member);
   };
 
   const removeMember: RequestHandler = async (request, response) => {
     const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
-    await membershipService.remove(getOrganizationId(request), memberId);
+    await membershipService.remove(getOrganizationId(request), memberId, getUserId(request));
     response.status(204).send();
   };
 
@@ -128,7 +133,11 @@ export function createOrganizationController(
 
   const revokeInvitation: RequestHandler = async (request, response) => {
     const { invitationId } = getValidatedParams<OrganizationInvitationParams>(request);
-    const invitation = await invitationService.revoke(getOrganizationId(request), invitationId);
+    const invitation = await invitationService.revoke(
+      getOrganizationId(request),
+      invitationId,
+      getUserId(request),
+    );
     response.status(200).json(invitation);
   };
 

@@ -3,6 +3,7 @@ import { Router } from "express";
 import type { Services } from "../container.js";
 import { createAuthModule } from "../modules/auth/auth.module.js";
 import type { Guards } from "../middleware/guards.js";
+import { createAuditModule } from "../modules/audit/audit.module.js";
 import { createOrganizationModule } from "../modules/organization/organization.module.js";
 
 export function createApiRouter(services: Services, guards: Guards): Router {
@@ -18,5 +19,6 @@ export function createApiRouter(services: Services, guards: Guards): Router {
       services.membership,
     ),
   );
+  router.use("/orgs", createAuditModule(services.audit, guards));
   return router;
 }

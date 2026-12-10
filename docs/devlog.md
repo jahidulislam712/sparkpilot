@@ -158,6 +158,12 @@
 - Resends replace verification tokens transactionally and send links with tokens in URL fragments.
 - Separated expired verification errors from invalid or used verification tokens.
 
+## P5-06: Audit log
+
+- Added tenant audit-log repository and owner/admin paginated read endpoint.
+- Recorded invitation and member role/removal sensitive actions through the shared audit service.
+- Added audit unit, HTTP, and PostgreSQL repository coverage.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.
