@@ -8,6 +8,7 @@ import { createAccessToken } from "../../../src/modules/auth/access-token.js";
 import type { AuthService } from "../../../src/modules/auth/auth.service.js";
 import type { InvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 import type { OrganizationService } from "../../../src/modules/organization/organization.service.js";
+import type { MembershipService } from "../../../src/modules/organization/membership.service.js";
 
 const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
@@ -72,17 +73,31 @@ function createApplication(role = MemberRole.OWNER) {
     }),
     acceptWithSignup: vi.fn(),
   };
+  const membershipService: MembershipService = {
+    changeRole: vi.fn().mockResolvedValue({
+      userId: "user-2",
+      role: MemberRole.ADMIN,
+    }),
+    remove: vi.fn().mockResolvedValue(undefined),
+  };
   const app = createApp({ NODE_ENV: "test", JWT_SECRET: secret }, undefined, {
     database,
     services: {
       auth: createAuthServiceStub(),
       organization: organizationService,
       invitation: invitationService,
+      membership: membershipService,
       organizationAccessRepository,
     },
   });
 
-  return { app, organizationService, invitationService, organizationAccessRepository };
+  return {
+    app,
+    organizationService,
+    invitationService,
+    membershipService,
+    organizationAccessRepository,
+  };
 }
 
 async function bearerToken(userId = "user-1"): Promise<string> {
@@ -341,5 +356,52 @@ describe("tenant organization routes", () => {
     expect(invalidToken.status).toBe(400);
     expect(invitationService.create).not.toHaveBeenCalled();
     expect(invitationService.accept).not.toHaveBeenCalled();
+  });
+
+  it("changes and removes members with the member permissions", async () => {
+    const { app, membershipService } = createApplication();
+    const token = await bearerToken();
+
+    const changed = await request(app)
+      .patch(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ role: MemberRole.ADMIN });
+    const removed = await request(app)
+      .delete(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(changed.body).toEqual({ userId: "user-2", role: MemberRole.ADMIN });
+    expect(changed.status).toBe(200);
+    expect(membershipService.changeRole).toHaveBeenCalledWith(organization.id, "user-2", {
+      role: MemberRole.ADMIN,
+    });
+    expect(removed.status).toBe(204);
+    expect(membershipService.remove).toHaveBeenCalledWith(organization.id, "user-2");
+  });
+
+  it("validates member roles and denies member management without permission", async () => {
+    const owner = createApplication();
+    const ownerToken = await bearerToken();
+    const invalid = await request(owner.app)
+      .patch(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ role: "SUPERUSER" });
+
+    const agent = createApplication(MemberRole.AGENT);
+    const agentToken = await bearerToken();
+    const deniedChange = await request(agent.app)
+      .patch(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${agentToken}`)
+      .send({ role: MemberRole.VIEWER });
+    const deniedRemove = await request(agent.app)
+      .delete(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${agentToken}`);
+
+    expect(invalid.status).toBe(400);
+    expect(owner.membershipService.changeRole).not.toHaveBeenCalled();
+    expect(deniedChange.status).toBe(403);
+    expect(deniedRemove.status).toBe(403);
+    expect(agent.membershipService.changeRole).not.toHaveBeenCalled();
+    expect(agent.membershipService.remove).not.toHaveBeenCalled();
   });
 });

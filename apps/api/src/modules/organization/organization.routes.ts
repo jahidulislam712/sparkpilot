@@ -3,10 +3,12 @@ import type { OrganizationController } from "./organization.controller.js";
 import {
   acceptOrganizationInvitationSchema,
   acceptInvitationWithSignupSchema,
+  changeOrganizationMemberRoleSchema,
   createOrganizationSchema,
   createOrganizationInvitationSchema,
   organizationParamsSchema,
   organizationInvitationParamsSchema,
+  organizationMemberParamsSchema,
   Permission,
   previewOrganizationInvitationSchema,
   updateOrganizationSchema,
@@ -78,6 +80,24 @@ export function createOrganizationRouter(
     guards.loadOrganization,
     guards.requirePermission(Permission.MEMBERS_INVITE),
     controller.revokeInvitation,
+  );
+
+  router.patch(
+    "/:orgId/members/:memberId",
+    guards.authenticate,
+    validate({ params: organizationMemberParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_CHANGE_ROLE),
+    validate({ body: changeOrganizationMemberRoleSchema }),
+    controller.changeMemberRole,
+  );
+  router.delete(
+    "/:orgId/members/:memberId",
+    guards.authenticate,
+    validate({ params: organizationMemberParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_REMOVE),
+    controller.removeMember,
   );
 
   router.get(

@@ -145,6 +145,12 @@
 - Added permission-guarded invitation create/list/revoke endpoints and authenticated acceptance with verified-email matching.
 - Added SHA-256 token storage, seven-day expiry, reusable email template, and end-to-end Mailpit coverage.
 
+## P5-05: Member management
+
+- Added guarded role-change and removal endpoints with shared member role validation.
+- Protected the last organization owner in transactional repository operations.
+- Added API, service, role-matrix, and real-Postgres repository regression tests.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

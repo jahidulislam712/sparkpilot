@@ -31,7 +31,7 @@ function fieldErrors(error: unknown): unknown {
 
 export function validate(schemas: ValidationSchemas): RequestHandler {
   return (request: Request, _response: Response, next: NextFunction) => {
-    const validated: ValidatedRequestData = {};
+    const validated: ValidatedRequestData = { ...request.validated };
 
     for (const [source, schema] of Object.entries(schemas)) {
       if (!schema) {

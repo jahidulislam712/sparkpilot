@@ -3,17 +3,20 @@ import type { Request, RequestHandler } from "express";
 import type {
   AcceptOrganizationInvitationInput,
   AcceptInvitationWithSignupInput,
+  ChangeOrganizationMemberRoleInput,
   CreateOrganizationInput,
   CreateOrganizationInvitationInput,
   OrganizationInvitationParams,
   PreviewOrganizationInvitationInput,
   UpdateOrganizationInput,
+  OrganizationMemberParams,
 } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody, getValidatedParams } from "../../middleware/validate.js";
 import type { InvitationService } from "./organization-invitation.service.js";
 import type { OrganizationService } from "./organization.service.js";
+import type { MembershipService } from "./membership.service.js";
 import { refreshCookieOptions } from "../auth/auth.controller.js";
 import { env } from "@sparkpilot/config/env";
 
@@ -22,6 +25,8 @@ export interface OrganizationController {
   listMine: RequestHandler;
   get: RequestHandler;
   update: RequestHandler;
+  changeMemberRole: RequestHandler;
+  removeMember: RequestHandler;
   createInvitation: RequestHandler;
   listInvitations: RequestHandler;
   revokeInvitation: RequestHandler;
@@ -62,6 +67,7 @@ function getOrganizationName(request: Request): string {
 export function createOrganizationController(
   service: OrganizationService,
   invitationService: InvitationService,
+  membershipService: MembershipService,
 ): OrganizationController {
   const create: RequestHandler = async (request, response) => {
     const input = getValidatedBody<CreateOrganizationInput>(request);
@@ -83,6 +89,19 @@ export function createOrganizationController(
     const input = getValidatedBody<UpdateOrganizationInput>(request);
     const organization = await service.update(getOrganizationId(request), input);
     response.status(200).json(organization);
+  };
+
+  const changeMemberRole: RequestHandler = async (request, response) => {
+    const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
+    const input = getValidatedBody<ChangeOrganizationMemberRoleInput>(request);
+    const member = await membershipService.changeRole(getOrganizationId(request), memberId, input);
+    response.status(200).json(member);
+  };
+
+  const removeMember: RequestHandler = async (request, response) => {
+    const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
+    await membershipService.remove(getOrganizationId(request), memberId);
+    response.status(204).send();
   };
 
   const createInvitation: RequestHandler = async (request, response) => {
@@ -134,6 +153,8 @@ export function createOrganizationController(
     listMine,
     get,
     update,
+    changeMemberRole,
+    removeMember,
     createInvitation,
     listInvitations,
     revokeInvitation,

@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const MemberRole = {
   OWNER: "OWNER",
   ADMIN: "ADMIN",
@@ -97,4 +99,26 @@ export const ROLE_PERMISSIONS: Record<MemberRole, readonly Permission[]> = {
 
 export function can(role: MemberRole, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
+}
+
+export const organizationMemberParamsSchema = z
+  .object({
+    orgId: z.string().trim().min(1).max(128),
+    memberId: z.string().trim().min(1).max(128),
+  })
+  .loose();
+
+export type OrganizationMemberParams = z.output<typeof organizationMemberParamsSchema>;
+
+export const changeOrganizationMemberRoleSchema = z
+  .object({
+    role: z.enum([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.AGENT, MemberRole.VIEWER]),
+  })
+  .strict();
+
+export type ChangeOrganizationMemberRoleInput = z.output<typeof changeOrganizationMemberRoleSchema>;
+
+export interface OrganizationMemberResource {
+  userId: string;
+  role: MemberRole;
 }
