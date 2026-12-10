@@ -7,3 +7,4 @@ export * from "./organization/organization.repository.js";
 export * from "./organization/organization-access.repository.js";
 export * from "./organization/organization-invitation.repository.js";
 export * from "./organization/membership.repository.js";
+export * from "./audit/audit.repository.js";

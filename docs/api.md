@@ -80,3 +80,8 @@ Errors:
 
 - `410 INVITATION_UNAVAILABLE`: invitation is unknown, expired, revoked, accepted, or belongs to a deleted or suspended organization.
 - `409 ACCOUNT_EXISTS`: an account already exists for the invitation email; log in, then use the authenticated accept endpoint.
+
+## Audit logs
+
+`GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination.
+Owners and admins can list tenant-sensitive actions such as invitation creation/revocation/acceptance and member role/removal changes.

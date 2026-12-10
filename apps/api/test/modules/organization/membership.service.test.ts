@@ -32,7 +32,7 @@ describe("membership service", () => {
     const repository = createRepository({
       listMembers: vi.fn().mockResolvedValue(members),
     });
-    const service = createMembershipService(repository);
+    const service = createMembershipService({ repository });
 
     await expect(service.list("org-1")).resolves.toEqual({
       data: members,
@@ -42,7 +42,7 @@ describe("membership service", () => {
 
   it("changes an existing member role", async () => {
     const repository = createRepository();
-    const service = createMembershipService(repository);
+    const service = createMembershipService({ repository });
 
     await expect(
       service.changeRole("org-1", "user-2", { role: MemberRole.ADMIN }),
@@ -50,19 +50,19 @@ describe("membership service", () => {
   });
 
   it("maps missing members and last-owner guards to API errors", async () => {
-    const missing = createMembershipService(
-      createRepository({ changeRole: vi.fn().mockResolvedValue(null) }),
-    );
+    const missing = createMembershipService({
+      repository: createRepository({ changeRole: vi.fn().mockResolvedValue(null) }),
+    });
     await expect(
       missing.changeRole("org-1", "missing", { role: MemberRole.ADMIN }),
     ).rejects.toMatchObject({ statusCode: 404, code: "MEMBER_NOT_FOUND" });
 
-    const lastOwner = createMembershipService(
-      createRepository({
+    const lastOwner = createMembershipService({
+      repository: createRepository({
         changeRole: vi.fn().mockRejectedValue(new LastOrganizationOwnerError()),
         removeMember: vi.fn().mockRejectedValue(new LastOrganizationOwnerError()),
       }),
-    );
+    });
     await expect(
       lastOwner.changeRole("org-1", "owner", { role: MemberRole.ADMIN }),
     ).rejects.toMatchObject({ statusCode: 409, code: "LAST_OWNER_REQUIRED" });

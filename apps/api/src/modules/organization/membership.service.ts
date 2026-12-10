@@ -6,6 +6,7 @@ import type {
 } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
+import type { AuditService } from "../audit/audit.service.js";
 
 export interface MembershipService {
   list(organizationId: string): Promise<{
@@ -16,25 +17,40 @@ export interface MembershipService {
     organizationId: string,
     memberId: string,
     input: ChangeOrganizationMemberRoleInput,
+    actorId?: string,
   ): Promise<OrganizationMemberResource>;
-  remove(organizationId: string, memberId: string): Promise<void>;
+  remove(organizationId: string, memberId: string, actorId?: string): Promise<void>;
 }
 
-export function createMembershipService(
-  repository: OrganizationMembershipRepository,
-): MembershipService {
+interface MembershipServiceDependencies {
+  repository: OrganizationMembershipRepository;
+  audit?: AuditService;
+}
+
+export function createMembershipService({
+  repository,
+  audit,
+}: MembershipServiceDependencies): MembershipService {
   return {
     async list(organizationId) {
       const data = await repository.listMembers(organizationId);
       return { data, meta: { total: data.length } };
     },
 
-    async changeRole(organizationId, memberId, input) {
+    async changeRole(organizationId, memberId, input, actorId) {
       try {
         const member = await repository.changeRole(organizationId, memberId, input);
         if (!member) {
           throw new AppError(404, "MEMBER_NOT_FOUND", "Organization member not found");
         }
+        await audit?.record({
+          organizationId,
+          actorId: actorId ?? null,
+          action: "member.role_changed",
+          targetType: "user",
+          targetId: memberId,
+          metadata: { role: input.role },
+        });
         return member;
       } catch (error) {
         if (error instanceof LastOrganizationOwnerError) {
@@ -48,12 +64,19 @@ export function createMembershipService(
       }
     },
 
-    async remove(organizationId, memberId) {
+    async remove(organizationId, memberId, actorId) {
       try {
         const removed = await repository.removeMember(organizationId, memberId);
         if (!removed) {
           throw new AppError(404, "MEMBER_NOT_FOUND", "Organization member not found");
         }
+        await audit?.record({
+          organizationId,
+          actorId: actorId ?? null,
+          action: "member.removed",
+          targetType: "user",
+          targetId: memberId,
+        });
       } catch (error) {
         if (error instanceof LastOrganizationOwnerError) {
           throw new AppError(

@@ -80,3 +80,11 @@ export function getValidatedParams<T>(request: Request): T {
   }
   return params as T;
 }
+
+export function getValidatedQuery<T>(request: Request): T {
+  const query = request.validated?.query;
+  if (query === undefined) {
+    throw new Error("Validated request query is missing");
+  }
+  return query as T;
+}
