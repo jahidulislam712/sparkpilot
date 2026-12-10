@@ -78,6 +78,11 @@
 
 - Added validated registration with normalized email, Argon2id hashing, and separate route, controller, and service layers.
 - Injected one startup database client into API services and readiness checks; closed it on shutdown.
+
+## Invitation signup
+
+- Added public invitation preview and signup acceptance routes with strict token hashing and shared session creation.
+- Added transactional invitation signup that creates one verified user and membership without creating an organization.
 - Made `DATABASE_URL` required and tested duplicate-email conflicts and transaction rollback.
 - Updated auth and rate-limit tests to use service dependencies and `/api/v1` routes.
 - Guarded Husky setup so dependency installs succeed without Git metadata or Git executable in container builds.

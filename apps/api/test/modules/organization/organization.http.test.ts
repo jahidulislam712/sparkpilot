@@ -65,6 +65,12 @@ function createApplication(role = MemberRole.OWNER) {
       organizationId: organization.id,
       role: MemberRole.AGENT,
     }),
+    preview: vi.fn().mockResolvedValue({
+      organizationName: organization.name,
+      email: "agent@example.test",
+      accountExists: false,
+    }),
+    acceptWithSignup: vi.fn(),
   };
   const app = createApp({ NODE_ENV: "test", JWT_SECRET: secret }, undefined, {
     database,
@@ -86,6 +92,48 @@ async function bearerToken(userId = "user-1"): Promise<string> {
 afterAll(() => database.close());
 
 describe("organization collection routes", () => {
+  it("previews an invitation without Authorization", async () => {
+    const { app, invitationService } = createApplication();
+    const response = await request(app)
+      .post("/api/v1/orgs/invitations/preview")
+      .send({ token: "invitation-token" });
+
+    expect(response.status).toBe(200);
+    expect(invitationService.preview).toHaveBeenCalledWith({ token: "invitation-token" });
+  });
+
+  it("validates invitation preview input", async () => {
+    const { app, invitationService } = createApplication();
+    const response = await request(app).post("/api/v1/orgs/invitations/preview").send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(invitationService.preview).not.toHaveBeenCalled();
+  });
+
+  it("accepts signup and sets the refresh cookie without exposing it", async () => {
+    const { app, invitationService } = createApplication();
+    vi.mocked(invitationService.acceptWithSignup).mockResolvedValue({
+      user: { id: "user-2", email: "agent@example.test", name: "Agent" },
+      organizationId: organization.id,
+      role: MemberRole.AGENT,
+      accessToken: "access-token",
+      tokenType: "Bearer",
+      expiresIn: 900,
+      refreshToken: "refresh-token",
+      refreshTokenMaxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+
+    const response = await request(app)
+      .post("/api/v1/orgs/invitations/accept-with-signup")
+      .send({ token: "invitation-token", name: " Agent ", password: "correct password" });
+
+    expect(response.status).toBe(201);
+    expect(response.body).not.toHaveProperty("refreshToken");
+    expect(response.headers["set-cookie"]?.[0]).toContain("sparkpilot_refresh=refresh-token");
+    expect(response.headers["set-cookie"]?.[0]).toContain("HttpOnly");
+  });
+
   it("creates an organization and assigns authenticated user as owner", async () => {
     const { app, organizationService } = createApplication();
     const token = await bearerToken();

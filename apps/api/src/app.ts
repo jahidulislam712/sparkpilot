@@ -148,7 +148,17 @@ export function createApp(
   // ---------------------------------------------------------------------------
   // Create application services once.
   const services = createServices(database, config, dependencies.services);
-  const guards = createGuards({ jwtSecret: config.JWT_SECRET, services }, dependencies.guards);
+  const guards = createGuards(
+    {
+      jwtSecret: config.JWT_SECRET,
+      services,
+      authRateLimit: createRateLimitMiddleware(
+        config.AUTH_RATE_LIMIT_POINTS,
+        config.AUTH_RATE_LIMIT_DURATION_SECONDS,
+      ),
+    },
+    dependencies.guards,
+  );
 
   // Register API modules.
   app.use("/api/v1", createApiRouter(services, guards));

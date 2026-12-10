@@ -2,11 +2,13 @@ import { Router, type RequestHandler } from "express";
 import type { OrganizationController } from "./organization.controller.js";
 import {
   acceptOrganizationInvitationSchema,
+  acceptInvitationWithSignupSchema,
   createOrganizationSchema,
   createOrganizationInvitationSchema,
   organizationParamsSchema,
   organizationInvitationParamsSchema,
   Permission,
+  previewOrganizationInvitationSchema,
   updateOrganizationSchema,
 } from "@sparkpilot/shared";
 import { validate } from "../../middleware/validate.js";
@@ -15,6 +17,7 @@ export interface OrganizationGuards {
   authenticate: RequestHandler;
   loadOrganization: RequestHandler;
   requirePermission: (permission: Permission) => RequestHandler;
+  authRateLimit?: RequestHandler;
 }
 
 export function createOrganizationRouter(
@@ -22,6 +25,7 @@ export function createOrganizationRouter(
   guards: OrganizationGuards,
 ): Router {
   const router = Router();
+  const authRateLimit = guards.authRateLimit ?? ((_request, _response, next) => next());
 
   router.get("/", guards.authenticate, controller.listMine);
   router.post(
@@ -36,6 +40,18 @@ export function createOrganizationRouter(
     guards.authenticate,
     validate({ body: acceptOrganizationInvitationSchema }),
     controller.acceptInvitation,
+  );
+  router.post(
+    "/invitations/preview",
+    authRateLimit,
+    validate({ body: previewOrganizationInvitationSchema }),
+    controller.previewInvitation,
+  );
+  router.post(
+    "/invitations/accept-with-signup",
+    authRateLimit,
+    validate({ body: acceptInvitationWithSignupSchema }),
+    controller.acceptInvitationWithSignup,
   );
 
   router.post(

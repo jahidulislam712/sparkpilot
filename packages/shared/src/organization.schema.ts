@@ -64,6 +64,45 @@ export const acceptOrganizationInvitationSchema = z
 
 export type AcceptOrganizationInvitationInput = z.output<typeof acceptOrganizationInvitationSchema>;
 
+export const previewOrganizationInvitationSchema = z
+  .object({
+    token: z.string().trim().min(1).max(256),
+  })
+  .strict();
+
+export type PreviewOrganizationInvitationInput = z.output<
+  typeof previewOrganizationInvitationSchema
+>;
+
+export const acceptInvitationWithSignupSchema = z
+  .object({
+    token: z.string().trim().min(1).max(256),
+    name: z.string().trim().min(1).max(100),
+    password: z.string().min(6).max(128),
+  })
+  .strict();
+
+export type AcceptInvitationWithSignupInput = z.output<typeof acceptInvitationWithSignupSchema>;
+
+export interface PreviewOrganizationInvitationResult {
+  organizationName: string;
+  email: string;
+  accountExists: boolean;
+}
+
+export interface AcceptInvitationWithSignupResult extends AcceptOrganizationInvitationResult {
+  user: { id: string; email: string; name: string };
+  accessToken: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+  refreshToken: string;
+  refreshTokenMaxAge: number;
+}
+
+export interface AcceptInvitationWithSignupAccountResult extends AcceptOrganizationInvitationResult {
+  user: { id: string; email: string; name: string };
+}
+
 export const organizationInvitationParamsSchema = z
   .object({
     orgId: z.string().trim().min(1).max(128),

@@ -2,9 +2,11 @@ import type { Request, RequestHandler } from "express";
 
 import type {
   AcceptOrganizationInvitationInput,
+  AcceptInvitationWithSignupInput,
   CreateOrganizationInput,
   CreateOrganizationInvitationInput,
   OrganizationInvitationParams,
+  PreviewOrganizationInvitationInput,
   UpdateOrganizationInput,
 } from "@sparkpilot/shared";
 
@@ -12,6 +14,8 @@ import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody, getValidatedParams } from "../../middleware/validate.js";
 import type { InvitationService } from "./organization-invitation.service.js";
 import type { OrganizationService } from "./organization.service.js";
+import { refreshCookieOptions } from "../auth/auth.controller.js";
+import { env } from "@sparkpilot/config/env";
 
 export interface OrganizationController {
   create: RequestHandler;
@@ -22,6 +26,8 @@ export interface OrganizationController {
   listInvitations: RequestHandler;
   revokeInvitation: RequestHandler;
   acceptInvitation: RequestHandler;
+  previewInvitation: RequestHandler;
+  acceptInvitationWithSignup: RequestHandler;
 }
 
 function getUserId(request: Request): string {
@@ -107,6 +113,22 @@ export function createOrganizationController(
     response.status(200).json(result);
   };
 
+  const previewInvitation: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<PreviewOrganizationInvitationInput>(request);
+    response.status(200).json(await invitationService.preview(input));
+  };
+
+  const acceptInvitationWithSignup: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<AcceptInvitationWithSignupInput>(request);
+    const { refreshToken, refreshTokenMaxAge, ...result } =
+      await invitationService.acceptWithSignup(input);
+    response.cookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
+      ...refreshCookieOptions,
+      maxAge: refreshTokenMaxAge,
+    });
+    response.status(201).json(result);
+  };
+
   return {
     create,
     listMine,
@@ -116,5 +138,7 @@ export function createOrganizationController(
     listInvitations,
     revokeInvitation,
     acceptInvitation,
+    previewInvitation,
+    acceptInvitationWithSignup,
   };
 }

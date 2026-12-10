@@ -9,19 +9,23 @@ export interface Guards {
   authenticate: RequestHandler;
   loadOrganization: RequestHandler;
   requirePermission: (permission: Permission) => RequestHandler;
+  authRateLimit: RequestHandler;
 }
 
 export interface GuardDependencies {
   jwtSecret: string | undefined;
   services: Services;
+  authRateLimit?: RequestHandler;
 }
 
 export function createGuards(
-  { jwtSecret, services }: GuardDependencies,
+  { jwtSecret, services, authRateLimit }: GuardDependencies,
   overrides: Partial<Guards> = {},
 ): Guards {
   return {
     authenticate: overrides.authenticate ?? createAuthenticate(jwtSecret),
+    authRateLimit:
+      overrides.authRateLimit ?? authRateLimit ?? ((_request, _response, next) => next()),
     loadOrganization:
       overrides.loadOrganization ?? createLoadOrg(services.organizationAccessRepository),
     requirePermission: overrides.requirePermission ?? requirePermission,

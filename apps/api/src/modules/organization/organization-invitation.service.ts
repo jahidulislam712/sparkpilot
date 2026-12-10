@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import {
+  OrganizationInvitationAccountExistsError,
   OrganizationInvitationAccountUnavailableError,
   OrganizationInvitationOrganizationUnavailableError,
   OrganizationInvitationRecipientMismatchError,
@@ -12,13 +13,19 @@ import {
 import type {
   AcceptOrganizationInvitationInput,
   AcceptOrganizationInvitationResult,
+  AcceptInvitationWithSignupInput,
+  AcceptInvitationWithSignupResult,
   CreateOrganizationInvitationInput,
   OrganizationInvitationResource,
+  PreviewOrganizationInvitationInput,
+  PreviewOrganizationInvitationResult,
 } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
 import type { Mailer } from "../../infrastructure/mailer.js";
 import { organizationInvitationMessage } from "./organization-invitation.message.js";
+import { hashPassword } from "../auth/password.js";
+import type { AuthService } from "../auth/auth.service.js";
 
 const INVITATION_TTL_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
 
@@ -35,12 +42,17 @@ export interface InvitationService {
     userId: string,
     input: AcceptOrganizationInvitationInput,
   ): Promise<AcceptOrganizationInvitationResult>;
+  preview(input: PreviewOrganizationInvitationInput): Promise<PreviewOrganizationInvitationResult>;
+  acceptWithSignup(
+    input: AcceptInvitationWithSignupInput,
+  ): Promise<AcceptInvitationWithSignupResult>;
 }
 
 interface InvitationServiceDependencies {
   repository: OrganizationInvitationRepository;
   mailer: Mailer;
   webAppUrl: string;
+  auth?: Pick<AuthService, "createSessionForUser">;
 }
 
 function hashInvitationToken(token: string): string {
@@ -64,6 +76,7 @@ export function createInvitationService({
   repository,
   mailer,
   webAppUrl,
+  auth,
 }: InvitationServiceDependencies): InvitationService {
   return {
     async create(organizationId, organizationName, invitedById, input) {
@@ -135,6 +148,56 @@ export function createInvitationService({
             403,
             "INVITATION_ACCOUNT_UNAVAILABLE",
             "A verified, active account is required to accept this invitation",
+          );
+        }
+        if (error instanceof OrganizationMemberAlreadyExistsError) {
+          throw new AppError(409, "MEMBER_ALREADY_EXISTS", "User is already a member");
+        }
+        throw error;
+      }
+    },
+
+    async preview(input) {
+      try {
+        return await repository.previewInvitation({
+          tokenHash: hashInvitationToken(input.token),
+          now: new Date(),
+        });
+      } catch (error) {
+        if (error instanceof OrganizationInvitationUnavailableError) {
+          throw new AppError(410, "INVITATION_UNAVAILABLE", "Invitation is no longer available");
+        }
+        throw error;
+      }
+    },
+
+    async acceptWithSignup(input) {
+      try {
+        const account = await repository.acceptInvitationWithSignup({
+          tokenHash: hashInvitationToken(input.token),
+          name: input.name,
+          passwordHash: await hashPassword(input.password),
+          now: new Date(),
+        });
+
+        if (!auth?.createSessionForUser) {
+          throw new Error("Auth session creator is unavailable");
+        }
+        const session = await auth.createSessionForUser(account.user);
+        return {
+          ...session,
+          organizationId: account.organizationId,
+          role: account.role,
+        };
+      } catch (error) {
+        if (error instanceof OrganizationInvitationUnavailableError) {
+          throw new AppError(410, "INVITATION_UNAVAILABLE", "Invitation is no longer available");
+        }
+        if (error instanceof OrganizationInvitationAccountExistsError) {
+          throw new AppError(
+            409,
+            "ACCOUNT_EXISTS",
+            "An account already exists for this email. Log in to accept the invitation.",
           );
         }
         if (error instanceof OrganizationMemberAlreadyExistsError) {

@@ -13,15 +13,13 @@ import type {
 import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody } from "../../middleware/validate.js";
 import type { AuthService } from "./auth.service.js";
+import { env } from "@sparkpilot/config/env";
 
-export const REFRESH_TOKEN_COOKIE_NAME = "sparkpilot_refresh";
-export const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth";
-
-const refreshCookieOptions = {
+export const refreshCookieOptions = {
   httpOnly: true,
   secure: true,
   sameSite: "strict" as const,
-  path: REFRESH_TOKEN_COOKIE_PATH,
+  path: env.REFRESH_TOKEN_COOKIE_PATH,
 };
 
 export interface AuthController {
@@ -55,7 +53,7 @@ export function createAuthController(authService: AuthService): AuthController {
   const login: RequestHandler = async (request, response) => {
     const input = getValidatedBody<LoginInput>(request);
     const { refreshToken, refreshTokenMaxAge, ...result } = await authService.login(input);
-    response.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
+    response.cookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
       ...refreshCookieOptions,
       maxAge: refreshTokenMaxAge,
     });
@@ -80,13 +78,13 @@ export function createAuthController(authService: AuthService): AuthController {
   };
 
   const refresh: RequestHandler = async (request, response) => {
-    const token = request.cookies?.[REFRESH_TOKEN_COOKIE_NAME];
+    const token = request.cookies?.[env.REFRESH_TOKEN_COOKIE_NAME];
     if (typeof token !== "string" || token.length === 0) {
       throw new AppError(401, "INVALID_REFRESH_TOKEN", "Refresh token is required");
     }
 
     const { refreshToken, refreshTokenMaxAge, ...result } = await authService.refresh(token);
-    response.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
+    response.cookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
       ...refreshCookieOptions,
       maxAge: refreshTokenMaxAge,
     });
@@ -94,22 +92,22 @@ export function createAuthController(authService: AuthService): AuthController {
   };
 
   const logout: RequestHandler = async (request, response) => {
-    const token = request.cookies?.[REFRESH_TOKEN_COOKIE_NAME];
+    const token = request.cookies?.[env.REFRESH_TOKEN_COOKIE_NAME];
     if (typeof token === "string" && token.length > 0) {
       await authService.logout(token);
     }
 
-    response.clearCookie(REFRESH_TOKEN_COOKIE_NAME, refreshCookieOptions);
+    response.clearCookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshCookieOptions);
     response.status(204).send();
   };
 
   const logoutAll: RequestHandler = async (request, response) => {
-    const token = request.cookies?.[REFRESH_TOKEN_COOKIE_NAME];
+    const token = request.cookies?.[env.REFRESH_TOKEN_COOKIE_NAME];
     if (typeof token === "string" && token.length > 0) {
       await authService.logoutAll(token);
     }
 
-    response.clearCookie(REFRESH_TOKEN_COOKIE_NAME, refreshCookieOptions);
+    response.clearCookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshCookieOptions);
     response.status(204).send();
   };
 

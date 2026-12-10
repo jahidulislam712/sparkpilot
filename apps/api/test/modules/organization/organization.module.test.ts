@@ -57,6 +57,8 @@ function createApplication(role: MemberRole = MemberRole.OWNER) {
     listPending: vi.fn().mockResolvedValue([]),
     revoke: vi.fn(),
     accept: vi.fn(),
+    preview: vi.fn(),
+    acceptWithSignup: vi.fn(),
   };
   const guards = {
     authenticate: createAuthenticate(secret),

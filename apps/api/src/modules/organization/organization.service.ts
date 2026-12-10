@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-
 import { DuplicateOrganizationSlugError, type OrganizationRepository } from "@sparkpilot/db";
 import type {
   CreateOrganizationInput,
@@ -22,16 +20,32 @@ export interface OrganizationService {
   update(organizationId: string, input: UpdateOrganizationInput): Promise<OrganizationResource>;
 }
 
-export function organizationSlug(name: string): string {
-  const base = name
+const MAX_BASE_LENGTH = 40;
+const RESERVED_SLUGS = new Set([
+  "admin",
+  "api",
+  "app",
+  "dashboard",
+  "login",
+  "register",
+  "settings",
+  "support",
+  "www",
+]);
+
+export function slugify(name: string): string {
+  return name
     .normalize("NFKD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
+    .slice(0, MAX_BASE_LENGTH)
+    .replace(/^-+|-+$/g, "");
+}
 
-  return `${base || "organization"}-${randomBytes(6).toString("hex")}`;
+export function organizationSlug(name: string): string {
+  const base = slugify(name) || "organization";
+  return RESERVED_SLUGS.has(base) ? `${base}-org` : base;
 }
 
 export function createOrganizationService(repository: OrganizationRepository): OrganizationService {

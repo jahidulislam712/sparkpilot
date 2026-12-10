@@ -27,7 +27,7 @@ import { verifyEmailMessage } from "./verify-email.message.js";
 import { passwordResetMessage } from "./password-reset.message.js";
 import { createAccessToken, type AccessTokenConfig } from "./access-token.js";
 
-interface AuthUser {
+export interface AuthUser {
   id: string;
   email: string;
   name: string;
@@ -45,9 +45,10 @@ export interface AuthService {
   forgotPassword(input: ForgotPasswordInput): Promise<void>;
   resetPassword(input: ResetPasswordInput): Promise<void>;
   verifyEmail(input: VerifyEmailInput): Promise<void>;
+  createSessionForUser?(user: AuthUser): Promise<AuthLoginResult>;
 }
 
-interface AuthLoginResult {
+export interface AuthLoginResult {
   user: AuthUser;
   accessToken: string;
   tokenType: "Bearer";
@@ -131,7 +132,32 @@ export function createAuthService({
   refreshTokenDays,
   webAppUrl,
 }: AuthServiceDeps): AuthService {
+  const createSessionForUser = async (user: AuthUser): Promise<AuthLoginResult> => {
+    const { token, expiresIn } = await createAccessToken(user.id, accessToken);
+    const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
+    if (
+      !(await authRepository.createLoginSession({
+        userId: user.id,
+        familyId: randomUUID(),
+        tokenHash: refreshToken.tokenHash,
+        expiresAt: refreshToken.expiresAt,
+      }))
+    ) {
+      throw new AppError(403, "LOGIN_NOT_ALLOWED", "Account cannot log in");
+    }
+
+    return {
+      user: { id: user.id, email: user.email, name: user.name },
+      accessToken: token,
+      tokenType: "Bearer",
+      expiresIn,
+      refreshToken: refreshToken.token,
+      refreshTokenMaxAge: refreshToken.maxAge,
+    };
+  };
+
   return {
+    createSessionForUser,
     async register(input) {
       const verificationToken = randomBytes(32).toString("base64url");
       const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -182,27 +208,7 @@ export function createAuthService({
         );
       }
 
-      const { token, expiresIn } = await createAccessToken(user.id, accessToken);
-      const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
-      if (
-        !(await authRepository.createLoginSession({
-          userId: user.id,
-          familyId: randomUUID(),
-          tokenHash: refreshToken.tokenHash,
-          expiresAt: refreshToken.expiresAt,
-        }))
-      ) {
-        throw new AppError(403, "LOGIN_NOT_ALLOWED", "Account cannot log in");
-      }
-
-      return {
-        user: { id: user.id, email: user.email, name: user.name },
-        accessToken: token,
-        tokenType: "Bearer",
-        expiresIn,
-        refreshToken: refreshToken.token,
-        refreshTokenMaxAge: refreshToken.maxAge,
-      };
+      return createSessionForUser({ id: user.id, email: user.email, name: user.name });
     },
 
     async refresh(presentedToken) {

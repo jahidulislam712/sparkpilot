@@ -1,7 +1,9 @@
 import type {
   AcceptOrganizationInvitationResult,
+  AcceptInvitationWithSignupAccountResult,
   CreateOrganizationInvitationInput,
   OrganizationInvitationResource,
+  PreviewOrganizationInvitationResult,
 } from "@sparkpilot/shared";
 
 import type { DatabaseClient } from "../../prisma/db.js";
@@ -17,6 +19,18 @@ export interface CreateOrganizationInvitationRepositoryInput extends CreateOrgan
 export interface AcceptOrganizationInvitationRepositoryInput {
   tokenHash: string;
   userId: string;
+  now: Date;
+}
+
+export interface AcceptInvitationWithSignupRepositoryInput {
+  tokenHash: string;
+  name: string;
+  passwordHash: string;
+  now: Date;
+}
+
+export interface PreviewOrganizationInvitationRepositoryInput {
+  tokenHash: string;
   now: Date;
 }
 
@@ -36,6 +50,12 @@ export interface OrganizationInvitationRepository {
   acceptInvitation(
     input: AcceptOrganizationInvitationRepositoryInput,
   ): Promise<AcceptOrganizationInvitationResult>;
+  previewInvitation(
+    input: PreviewOrganizationInvitationRepositoryInput,
+  ): Promise<PreviewOrganizationInvitationResult>;
+  acceptInvitationWithSignup(
+    input: AcceptInvitationWithSignupRepositoryInput,
+  ): Promise<AcceptInvitationWithSignupAccountResult>;
 }
 
 export class OrganizationMemberAlreadyExistsError extends Error {
@@ -73,6 +93,13 @@ export class OrganizationInvitationAccountUnavailableError extends Error {
   }
 }
 
+export class OrganizationInvitationAccountExistsError extends Error {
+  constructor() {
+    super("An account already exists for this invitation email");
+    this.name = "OrganizationInvitationAccountExistsError";
+  }
+}
+
 export class OrganizationInvitationOrganizationUnavailableError extends Error {
   constructor() {
     super("Organization is unavailable for invitations");
@@ -94,6 +121,26 @@ function invitationResource(invitation: {
     expiresAt: invitation.expiresAt.toISOString(),
     createdAt: invitation.createdAt.toISOString(),
   };
+}
+
+function isPostgresConstraintError(error: unknown, constraint: string): boolean {
+  const visited = new Set<object>();
+  let current: unknown = error;
+
+  while (typeof current === "object" && current !== null && !visited.has(current)) {
+    visited.add(current);
+    if (
+      "sqlState" in current &&
+      current.sqlState === "23505" &&
+      "constraint" in current &&
+      current.constraint === constraint
+    ) {
+      return true;
+    }
+    current = "cause" in current ? current.cause : undefined;
+  }
+
+  return false;
 }
 
 export function createOrganizationInvitationRepository(
@@ -262,6 +309,116 @@ export function createOrganizationInvitationRepository(
           role: invitation.role,
         };
       });
+    },
+
+    async previewInvitation(input) {
+      return db.transaction(async (tx) => {
+        const invitation = await tx.orm.public.Invitation.whereUnique({
+          tokenHash: input.tokenHash,
+        })
+          .select("organizationId", "email", "expiresAt", "acceptedAt", "revokedAt")
+          .forUpdate()
+          .first();
+
+        if (
+          !invitation ||
+          invitation.expiresAt <= input.now ||
+          invitation.acceptedAt ||
+          invitation.revokedAt
+        ) {
+          throw new OrganizationInvitationUnavailableError();
+        }
+
+        const organization = await tx.orm.public.Organization.whereUnique({
+          id: invitation.organizationId,
+        })
+          .select("name", "status", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization || organization.status !== "ACTIVE" || organization.deletedAt) {
+          throw new OrganizationInvitationUnavailableError();
+        }
+
+        const user = await tx.orm.public.User.whereUnique({ email: invitation.email })
+          .select("id")
+          .first();
+
+        return {
+          organizationName: organization.name,
+          email: invitation.email,
+          accountExists: user !== null,
+        };
+      });
+    },
+
+    async acceptInvitationWithSignup(input) {
+      try {
+        return await db.transaction(async (tx) => {
+          const invitation = await tx.orm.public.Invitation.whereUnique({
+            tokenHash: input.tokenHash,
+          })
+            .select("id", "organizationId", "email", "role", "expiresAt", "acceptedAt", "revokedAt")
+            .forUpdate()
+            .first();
+
+          if (
+            !invitation ||
+            invitation.expiresAt <= input.now ||
+            invitation.acceptedAt ||
+            invitation.revokedAt
+          ) {
+            throw new OrganizationInvitationUnavailableError();
+          }
+
+          const organization = await tx.orm.public.Organization.whereUnique({
+            id: invitation.organizationId,
+          })
+            .select("status", "deletedAt")
+            .forUpdate()
+            .first();
+          if (!organization || organization.status !== "ACTIVE" || organization.deletedAt) {
+            throw new OrganizationInvitationUnavailableError();
+          }
+
+          const existingUser = await tx.orm.public.User.whereUnique({ email: invitation.email })
+            .select("id")
+            .forUpdate()
+            .first();
+          if (existingUser) {
+            throw new OrganizationInvitationAccountExistsError();
+          }
+
+          const user = await tx.orm.public.User.create({
+            email: invitation.email,
+            name: input.name,
+            passwordHash: input.passwordHash,
+            emailVerifiedAt: input.now,
+          });
+
+          await tx.orm.public.Membership.create({
+            userId: user.id,
+            organizationId: invitation.organizationId,
+            role: invitation.role,
+          });
+          await tx.orm.public.Invitation.whereUnique({ id: invitation.id }).update({
+            acceptedAt: input.now,
+          });
+
+          return {
+            user: { id: user.id, email: user.email, name: user.name },
+            organizationId: invitation.organizationId,
+            role: invitation.role,
+          };
+        });
+      } catch (error) {
+        if (isPostgresConstraintError(error, "User_email_key")) {
+          throw new OrganizationInvitationAccountExistsError();
+        }
+        if (isPostgresConstraintError(error, "Membership_userId_organizationId_key")) {
+          throw new OrganizationMemberAlreadyExistsError();
+        }
+        throw error;
+      }
     },
   };
 }

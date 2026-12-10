@@ -39,6 +39,7 @@ A chunk is done only when `lint`, `typecheck`, `test` and `build` pass locally.
 10. **API responses:** success returns a single resource directly; lists return `{ data, meta }`. No `success` flag. Never return database rows: map explicitly to the contract type from `packages/shared`. Use correct status codes (201, 204, 202).
 11. **API errors:** throw `AppError`. The client receives RFC 9457 `application/problem+json` with `code` and `requestId`. No stack traces to clients.
 12. Shared dependency versions live in the catalog: section of pnpm-workspace.yaml, and package.json uses catalog:. Without it, an agent running pnpm add typescript@latest inside a package will recreate the mismatch.
+13. Invitation tokens are sent in request bodies only, never in URLs or logs; only their SHA-256 hash is stored.
 
 ## Architecture (API modules)
 

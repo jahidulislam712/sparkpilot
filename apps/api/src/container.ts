@@ -70,6 +70,7 @@ export function createServices(
       repository: organizationInvitationRepository,
       mailer,
       webAppUrl: config.WEB_APP_URL,
+      auth,
     });
 
   return {
