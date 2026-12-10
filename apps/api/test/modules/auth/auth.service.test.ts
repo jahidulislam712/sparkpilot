@@ -61,6 +61,7 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -102,6 +103,7 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -235,6 +237,7 @@ describe("auth service", () => {
         createLoginSession: vi.fn(),
         rotateRefreshToken: vi.fn(),
         consumeEmailVerificationToken: vi.fn().mockRejectedValue(domainError),
+        replaceEmailVerificationToken: vi.fn(),
         revokeRefreshTokenFamily: vi.fn(),
         revokeAllRefreshTokens: vi.fn(),
         createPasswordResetToken: vi.fn(),
@@ -277,6 +280,7 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -322,6 +326,7 @@ describe("auth service", () => {
         createLoginSession: vi.fn(),
         rotateRefreshToken: vi.fn(),
         consumeEmailVerificationToken: vi.fn(),
+        replaceEmailVerificationToken: vi.fn(),
         revokeRefreshTokenFamily: vi.fn(),
         revokeAllRefreshTokens: vi.fn(),
         createPasswordResetToken: vi.fn(),
@@ -362,6 +367,7 @@ describe("auth service", () => {
       createLoginSession: vi.fn().mockResolvedValue(true),
       rotateRefreshToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -413,6 +419,7 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -451,6 +458,7 @@ describe("auth service", () => {
       createLoginSession: vi.fn(),
       rotateRefreshToken: vi.fn().mockResolvedValue({ status: "reused" }),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       createPasswordResetToken: vi.fn(),
@@ -482,6 +490,7 @@ describe("auth service", () => {
       revokeRefreshTokenFamily: vi.fn(),
       revokeAllRefreshTokens: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
       createPasswordResetToken: vi.fn(),
       consumePasswordResetToken: vi.fn(),
     } satisfies AuthRepository;
@@ -516,6 +525,7 @@ describe("auth service", () => {
       createPasswordResetToken: vi.fn().mockResolvedValue(true),
       consumePasswordResetToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const mailer = createTestMailer();
     const service = createAuthService({
@@ -566,6 +576,7 @@ describe("auth service", () => {
       createPasswordResetToken: vi.fn().mockResolvedValue(false),
       consumePasswordResetToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const mailer = createTestMailer();
     const service = createAuthService({
@@ -596,6 +607,7 @@ describe("auth service", () => {
       createPasswordResetToken: vi.fn(),
       consumePasswordResetToken: vi.fn(),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
@@ -634,6 +646,7 @@ describe("auth service", () => {
       createPasswordResetToken: vi.fn(),
       consumePasswordResetToken: vi.fn().mockRejectedValue(new InvalidPasswordResetTokenError()),
       consumeEmailVerificationToken: vi.fn(),
+      replaceEmailVerificationToken: vi.fn(),
     } satisfies AuthRepository;
     const service = createAuthService({
       authRepository,
