@@ -6,6 +6,7 @@ import type {
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  ResendVerificationInput,
   UpdateProfileInput,
   VerifyEmailInput,
 } from "@sparkpilot/shared";
@@ -34,6 +35,7 @@ export interface AuthController {
   forgotPassword: RequestHandler;
   resetPassword: RequestHandler;
   verifyEmail: RequestHandler;
+  resendVerification: RequestHandler;
 }
 
 export function createAuthController(authService: AuthService): AuthController {
@@ -131,6 +133,12 @@ export function createAuthController(authService: AuthService): AuthController {
     response.status(204).send();
   };
 
+  const resendVerification: RequestHandler = async (request, response) => {
+    const input = getValidatedBody<ResendVerificationInput>(request);
+    const result = await authService.resendVerification(input);
+    response.status(202).json(result);
+  };
+
   return {
     register,
     login,
@@ -143,5 +151,6 @@ export function createAuthController(authService: AuthService): AuthController {
     forgotPassword,
     resetPassword,
     verifyEmail,
+    resendVerification,
   };
 }

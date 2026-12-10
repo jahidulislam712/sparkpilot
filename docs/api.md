@@ -52,6 +52,18 @@ An existing email returns `409` with code `EMAIL_ALREADY_REGISTERED`.
 Set `TEST_DATABASE_URL` to an isolated, migrated PostgreSQL database to run registration transaction tests.
 Those tests insert uniquely named records and remove them after each test.
 
+## Email verification resend
+
+`POST /api/v1/auth/resend-verification` accepts `{ "email": "ada@example.com" }` publicly and always returns `202` with the same generic message.
+Unknown, verified, disabled, cooldown-blocked, and daily-cap-blocked accounts receive no outcome details.
+A resend has a 60-second cooldown and a limit of 5 emails per user per 24 hours.
+Each successful resend invalidates previous verification tokens; verification links contain the token in the URL fragment.
+
+Verification errors:
+
+- `410 VERIFICATION_TOKEN_EXPIRED`: the verification token expired.
+- `400 VERIFICATION_TOKEN_INVALID`: the verification token is unknown, used, or invalid.
+
 ## Organization creation
 
 `POST /api/v1/orgs` requires authentication and accepts `{ "name": "Analytical Engines" }`.

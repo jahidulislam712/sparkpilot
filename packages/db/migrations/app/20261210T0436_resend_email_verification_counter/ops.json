@@ -1,0 +1,392 @@
+[
+  {
+    "id": "column.public.User.verificationEmailLastSentAt",
+    "label": "Add column \"verificationEmailLastSentAt\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "verificationEmailLastSentAt",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"verificationEmailLastSentAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailLastSentAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"verificationEmailLastSentAt\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"verificationEmailLastSentAt\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"verificationEmailLastSentAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"verificationEmailLastSentAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailLastSentAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"verificationEmailLastSentAt\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"verificationEmailLastSentAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailLastSentAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.verificationEmailSentCount",
+    "label": "Add column \"verificationEmailSentCount\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "verificationEmailSentCount",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"verificationEmailSentCount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailSentCount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"verificationEmailSentCount\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"verificationEmailSentCount\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"verificationEmailSentCount\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"verificationEmailSentCount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailSentCount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"verificationEmailSentCount\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"verificationEmailSentCount\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailSentCount",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"verificationEmailSentCount\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailSentCount",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.verificationEmailWindowStartedAt",
+    "label": "Add column \"verificationEmailWindowStartedAt\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "verificationEmailWindowStartedAt",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"verificationEmailWindowStartedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailWindowStartedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"verificationEmailWindowStartedAt\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"verificationEmailWindowStartedAt\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"verificationEmailWindowStartedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"verificationEmailWindowStartedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailWindowStartedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"verificationEmailWindowStartedAt\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"verificationEmailWindowStartedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "verificationEmailWindowStartedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Lead.Lead_conversationId_organizationId_idx_61cb93d6",
+    "label": "Create index \"Lead_conversationId_organizationId_idx_61cb93d6\" on \"Lead\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Lead_conversationId_organizationId_idx_61cb93d6",
+        "table": "Lead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Lead_conversationId_organizationId_idx_61cb93d6\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Lead_conversationId_organizationId_idx_61cb93d6\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Lead_conversationId_organizationId_idx_61cb93d6\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Lead_conversationId_organizationId_idx_61cb93d6\"",
+        "sql": "CREATE INDEX \"Lead_conversationId_organizationId_idx_61cb93d6\" ON \"public\".\"Lead\" (\"conversationId\", \"organizationId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Lead_conversationId_organizationId_idx_61cb93d6\" exists on \"Lead\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Lead_conversationId_organizationId_idx_61cb93d6\"",
+          "i",
+          "I",
+          "\"public\".\"Lead\"",
+          "btree",
+          "[\"conversationId\",\"organizationId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Ticket.Ticket_conversationId_organizationId_idx_61cb93d6",
+    "label": "Create index \"Ticket_conversationId_organizationId_idx_61cb93d6\" on \"Ticket\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Ticket_conversationId_organizationId_idx_61cb93d6",
+        "table": "Ticket"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Ticket_conversationId_organizationId_idx_61cb93d6\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Ticket_conversationId_organizationId_idx_61cb93d6\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Ticket_conversationId_organizationId_idx_61cb93d6\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Ticket_conversationId_organizationId_idx_61cb93d6\"",
+        "sql": "CREATE INDEX \"Ticket_conversationId_organizationId_idx_61cb93d6\" ON \"public\".\"Ticket\" (\"conversationId\", \"organizationId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Ticket_conversationId_organizationId_idx_61cb93d6\" exists on \"Ticket\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Ticket_conversationId_organizationId_idx_61cb93d6\"",
+          "i",
+          "I",
+          "\"public\".\"Ticket\"",
+          "btree",
+          "[\"conversationId\",\"organizationId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Lead.Lead_conversationId_organizationId_fkey",
+    "label": "Add foreign key \"Lead_conversationId_organizationId_fkey\" on \"Lead\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Lead_conversationId_organizationId_fkey",
+        "table": "Lead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Lead_conversationId_organizationId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Lead_conversationId_organizationId_fkey",
+          "public",
+          "\"public\".\"Lead\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Lead_conversationId_organizationId_fkey\" on \"Lead\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Lead_conversationId_organizationId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Lead\"\nADD CONSTRAINT \"Lead_conversationId_organizationId_fkey\"\nFOREIGN KEY (\"conversationId\", \"organizationId\")\nREFERENCES \"public\".\"Conversation\" (\"id\", \"organizationId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Lead_conversationId_organizationId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Lead_conversationId_organizationId_fkey",
+          "public",
+          "\"public\".\"Lead\"",
+          "f",
+          "[\"conversationId\",\"organizationId\"]",
+          "\"public\".\"Conversation\"",
+          "[\"id\",\"organizationId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Ticket.Ticket_conversationId_organizationId_fkey",
+    "label": "Add foreign key \"Ticket_conversationId_organizationId_fkey\" on \"Ticket\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Ticket_conversationId_organizationId_fkey",
+        "table": "Ticket"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Ticket_conversationId_organizationId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Ticket_conversationId_organizationId_fkey",
+          "public",
+          "\"public\".\"Ticket\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Ticket_conversationId_organizationId_fkey\" on \"Ticket\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Ticket_conversationId_organizationId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Ticket\"\nADD CONSTRAINT \"Ticket_conversationId_organizationId_fkey\"\nFOREIGN KEY (\"conversationId\", \"organizationId\")\nREFERENCES \"public\".\"Conversation\" (\"id\", \"organizationId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Ticket_conversationId_organizationId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Ticket_conversationId_organizationId_fkey",
+          "public",
+          "\"public\".\"Ticket\"",
+          "f",
+          "[\"conversationId\",\"organizationId\"]",
+          "\"public\".\"Conversation\"",
+          "[\"id\",\"organizationId\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

@@ -19,6 +19,14 @@ export const loginSchema = z
 
 export type LoginInput = z.output<typeof loginSchema>;
 
+export const resendVerificationSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  })
+  .strict();
+
+export type ResendVerificationInput = z.output<typeof resendVerificationSchema>;
+
 export const verifyEmailSchema = z
   .object({
     token: z.string().trim().min(1).max(256),

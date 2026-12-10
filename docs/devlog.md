@@ -152,6 +152,12 @@
 - Protected the last organization owner in transactional repository operations.
 - Added API, service, role-matrix, and real-Postgres repository regression tests.
 
+## Email verification resend
+
+- Added public resend verification API with a 60-second cooldown and 5-email daily cap.
+- Resends replace verification tokens transactionally and send links with tokens in URL fragments.
+- Separated expired verification errors from invalid or used verification tokens.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

@@ -17,7 +17,9 @@ describe("passwordResetMessage", () => {
     expect(message.html).toContain('<table role="presentation"');
     expect(message.html).not.toContain(`<script>alert("x&y")</script>'`);
     expect(actionUrl.pathname).toBe("/reset-password");
-    expect(actionUrl.searchParams.get("token")).toBe(token);
+    expect(decodeURIComponent(actionUrl.hash.replace(/^#token=/, "").replace(/&#39;/g, "'"))).toBe(
+      token,
+    );
     expect(message.html).toContain(">Reset password</a>");
     expect(message.text).toContain("This link expires in 1 hour.");
   });
@@ -37,7 +39,9 @@ describe("verifyEmailMessage", () => {
     expect(message.html).toContain("<h1");
     expect(message.html).not.toContain(`<script>alert("x&y")</script>'`);
     expect(actionUrl.pathname).toBe("/verify-email");
-    expect(actionUrl.searchParams.get("token")).toBe(token);
+    expect(decodeURIComponent(actionUrl.hash.replace(/^#token=/, "").replace(/&#39;/g, "'"))).toBe(
+      token,
+    );
     expect(message.html).toContain(">Verify email address</a>");
     expect(message.text).toContain("This link expires in 24 hours.");
   });

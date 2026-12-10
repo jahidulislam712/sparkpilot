@@ -8,7 +8,7 @@ import { createOrganizationModule } from "../modules/organization/organization.m
 export function createApiRouter(services: Services, guards: Guards): Router {
   const router = Router();
 
-  router.use("/auth", createAuthModule(services.auth, guards.authenticate));
+  router.use("/auth", createAuthModule(services.auth, guards.authenticate, guards.authRateLimit));
   router.use(
     "/orgs",
     createOrganizationModule(

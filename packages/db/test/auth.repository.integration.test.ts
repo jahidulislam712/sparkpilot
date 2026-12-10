@@ -7,6 +7,7 @@ import {
   createAuthRepository,
   createDatabaseClient,
   DuplicateEmailError,
+  ExpiredEmailVerificationTokenError,
   InvalidPasswordResetTokenError,
   type RegisterAccountInput,
 } from "../src/index.js";
@@ -273,6 +274,87 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
         passwordHash: "expired-token-password-hash",
       }),
     ).rejects.toBeInstanceOf(InvalidPasswordResetTokenError);
+  });
+
+  it("replaces verification tokens with cooldown and daily limits", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+    const now = new Date();
+
+    const firstHash = createHash("sha256").update(randomUUID()).digest("hex");
+    await expect(
+      repository.replaceEmailVerificationToken({
+        userId: account.user.id,
+        tokenHash: firstHash,
+        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        now,
+        minIntervalSeconds: 60,
+      }),
+    ).resolves.toBe(true);
+
+    await expect(
+      repository.replaceEmailVerificationToken({
+        userId: account.user.id,
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        now: new Date(now.getTime() + 30_000),
+        minIntervalSeconds: 60,
+      }),
+    ).resolves.toBe(false);
+
+    let requestTime = new Date(now.getTime() + 61_000);
+    for (let sent = 2; sent <= 5; sent += 1) {
+      await expect(
+        repository.replaceEmailVerificationToken({
+          userId: account.user.id,
+          tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+          expiresAt: new Date(requestTime.getTime() + 24 * 60 * 60 * 1000),
+          now: requestTime,
+          minIntervalSeconds: 60,
+        }),
+      ).resolves.toBe(true);
+      requestTime = new Date(requestTime.getTime() + 61_000);
+    }
+
+    await expect(
+      db.orm.public.EmailToken.whereUnique({ tokenHash: firstHash }).first(),
+    ).resolves.toBeNull();
+
+    await expect(
+      repository.replaceEmailVerificationToken({
+        userId: account.user.id,
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: new Date(requestTime.getTime() + 24 * 60 * 60 * 1000),
+        now: requestTime,
+        minIntervalSeconds: 60,
+      }),
+    ).resolves.toBe(false);
+
+    const expiredHash = createHash("sha256").update(randomUUID()).digest("hex");
+    await db.orm.public.EmailToken.create({
+      userId: account.user.id,
+      type: "VERIFY_EMAIL",
+      tokenHash: expiredHash,
+      expiresAt: new Date(now.getTime() - 1),
+    });
+    await expect(repository.consumeEmailVerificationToken(expiredHash)).rejects.toBeInstanceOf(
+      ExpiredEmailVerificationTokenError,
+    );
+
+    const resentHash = createHash("sha256").update(randomUUID()).digest("hex");
+    await expect(
+      repository.replaceEmailVerificationToken({
+        userId: account.user.id,
+        tokenHash: resentHash,
+        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        now: new Date(now.getTime() + 25 * 60 * 60 * 1000),
+        minIntervalSeconds: 60,
+      }),
+    ).resolves.toBe(true);
+    await expect(repository.consumeEmailVerificationToken(resentHash)).resolves.toBeUndefined();
   });
 
   it("updates profiles and changes passwords atomically with refresh revocation", async () => {

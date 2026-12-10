@@ -52,6 +52,14 @@ export interface CreatePasswordResetTokenInput {
   expiresAt: Date;
 }
 
+export interface ReplaceEmailVerificationTokenInput {
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  now: Date;
+  minIntervalSeconds: number;
+}
+
 export interface ConsumePasswordResetTokenInput {
   tokenHash: string;
   passwordHash: string;
@@ -132,6 +140,7 @@ export interface AuthRepository {
   revokeAllRefreshTokens(tokenHash: string): Promise<void>;
   createPasswordResetToken(input: CreatePasswordResetTokenInput): Promise<boolean>;
   consumePasswordResetToken(input: ConsumePasswordResetTokenInput): Promise<void>;
+  replaceEmailVerificationToken(input: ReplaceEmailVerificationTokenInput): Promise<boolean>;
   consumeEmailVerificationToken(tokenHash: string): Promise<void>;
 }
 
@@ -383,6 +392,61 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
           userId: token.userId,
           revokedAt: null,
         }).updateAll({ revokedAt: now });
+      });
+    },
+
+    async replaceEmailVerificationToken(input) {
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User.whereUnique({ id: input.userId })
+          .select(
+            "id",
+            "emailVerifiedAt",
+            "disabledAt",
+            "verificationEmailSentCount",
+            "verificationEmailWindowStartedAt",
+            "verificationEmailLastSentAt",
+          )
+          .forUpdate()
+          .first();
+        if (!user || user.emailVerifiedAt || user.disabledAt) {
+          return false;
+        }
+
+        if (
+          user.verificationEmailLastSentAt &&
+          user.verificationEmailLastSentAt.getTime() + input.minIntervalSeconds * 1000 >
+            input.now.getTime()
+        ) {
+          return false;
+        }
+
+        const windowStartedAt =
+          user.verificationEmailWindowStartedAt &&
+          user.verificationEmailWindowStartedAt.getTime() + 24 * 60 * 60 * 1000 >
+            input.now.getTime()
+            ? user.verificationEmailWindowStartedAt
+            : input.now;
+        const sentCount = windowStartedAt === input.now ? 0 : user.verificationEmailSentCount;
+        if (sentCount >= 5) {
+          return false;
+        }
+
+        await tx.orm.public.EmailToken.where({
+          userId: input.userId,
+          type: "VERIFY_EMAIL",
+        }).deleteAll();
+        await tx.orm.public.EmailToken.create({
+          userId: input.userId,
+          type: "VERIFY_EMAIL",
+          tokenHash: input.tokenHash,
+          expiresAt: input.expiresAt,
+        });
+        await tx.orm.public.User.whereUnique({ id: input.userId }).update({
+          verificationEmailSentCount: sentCount + 1,
+          verificationEmailWindowStartedAt: windowStartedAt,
+          verificationEmailLastSentAt: input.now,
+        });
+        return true;
       });
     },
 

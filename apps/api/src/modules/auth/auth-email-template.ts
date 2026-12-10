@@ -31,7 +31,7 @@ export function createAuthEmailActionUrl(
   token: string,
 ): string {
   const url = new URL(path, webAppUrl);
-  url.searchParams.set("token", token);
+  url.hash = `token=${encodeURIComponent(token)}`;
   return url.toString();
 }
 

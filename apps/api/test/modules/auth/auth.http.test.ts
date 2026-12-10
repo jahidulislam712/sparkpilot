@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   createDatabaseClient,
   DuplicateEmailError,
+  ExpiredEmailVerificationTokenError,
   UsedEmailVerificationTokenError,
   type AuthRepository,
   type RegisterAccountInput,
@@ -47,6 +48,9 @@ function createTestAuthService(overrides: Partial<AuthService> = {}): AuthServic
     forgotPassword: vi.fn(),
     resetPassword: vi.fn(),
     verifyEmail: vi.fn(),
+    resendVerification: vi.fn().mockResolvedValue({
+      message: "If the account needs verification, an email has been sent.",
+    }),
     ...overrides,
   };
 }
@@ -246,7 +250,45 @@ describe("POST /api/v1/auth/verify-email", () => {
       .send({ token: "reused-verification-token" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("INVALID_EMAIL_VERIFICATION_TOKEN");
+    expect(response.body.error.code).toBe("VERIFICATION_TOKEN_INVALID");
+  });
+
+  it("returns 410 for an expired verification token", async () => {
+    const authRepository = {
+      register: vi.fn(),
+      findUserById: vi.fn(),
+      updateUserName: vi.fn(),
+      updatePasswordHashIfUnchanged: vi.fn(),
+      findUserByEmail: vi.fn(),
+      createLoginSession: vi.fn(),
+      rotateRefreshToken: vi.fn(),
+      consumeEmailVerificationToken: vi
+        .fn()
+        .mockRejectedValue(new ExpiredEmailVerificationTokenError()),
+      revokeRefreshTokenFamily: vi.fn(),
+      revokeAllRefreshTokens: vi.fn(),
+      createPasswordResetToken: vi.fn(),
+      consumePasswordResetToken: vi.fn(),
+    } satisfies AuthRepository;
+    const app = createApp({}, undefined, {
+      database,
+      services: {
+        auth: createAuthService({
+          authRepository,
+          mailer: createTestMailer(),
+          accessToken: accessTokenConfig,
+          webAppUrl,
+          refreshTokenDays,
+        }),
+      },
+    });
+
+    const response = await request(app)
+      .post("/api/v1/auth/verify-email")
+      .send({ token: "expired-verification-token" });
+
+    expect(response.status).toBe(410);
+    expect(response.body.error.code).toBe("VERIFICATION_TOKEN_EXPIRED");
   });
 
   it("validates token presence before calling the service", async () => {
@@ -270,6 +312,38 @@ describe("POST /api/v1/auth/verify-email", () => {
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
     expect(authService.verifyEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/v1/auth/resend-verification", () => {
+  it("returns 202 for a valid email and keeps the response generic", async () => {
+    const authService = createTestAuthService();
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/resend-verification")
+      .send({ email: " UNKNOWN@EXAMPLE.COM " });
+
+    expect(response.status).toBe(202);
+    expect(response.body).toEqual({
+      message: "If the account needs verification, an email has been sent.",
+    });
+    expect(authService.resendVerification).toHaveBeenCalledWith({
+      email: "unknown@example.com",
+    });
+  });
+
+  it("rejects invalid email input before calling the service", async () => {
+    const authService = createTestAuthService();
+    const app = createApp({}, undefined, { database, services: { auth: authService } });
+
+    const response = await request(app)
+      .post("/api/v1/auth/resend-verification")
+      .send({ email: "not-an-email" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(authService.resendVerification).not.toHaveBeenCalled();
   });
 });
 
