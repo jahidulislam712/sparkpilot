@@ -1,12 +1,17 @@
 import { LastOrganizationOwnerError, type OrganizationMembershipRepository } from "@sparkpilot/db";
 import type {
   ChangeOrganizationMemberRoleInput,
+  OrganizationMemberListResource,
   OrganizationMemberResource,
 } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
 
 export interface MembershipService {
+  list(organizationId: string): Promise<{
+    data: OrganizationMemberListResource[];
+    meta: { total: number };
+  }>;
   changeRole(
     organizationId: string,
     memberId: string,
@@ -19,6 +24,11 @@ export function createMembershipService(
   repository: OrganizationMembershipRepository,
 ): MembershipService {
   return {
+    async list(organizationId) {
+      const data = await repository.listMembers(organizationId);
+      return { data, meta: { total: data.length } };
+    },
+
     async changeRole(organizationId, memberId, input) {
       try {
         const member = await repository.changeRole(organizationId, memberId, input);

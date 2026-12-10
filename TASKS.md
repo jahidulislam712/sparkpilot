@@ -199,7 +199,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** flow via Mailpit.
 
 ### P5-05 Member management
-- [x] Change role, remove member; the last OWNER cannot be removed or demoted
+- [x] List members, change role, remove member; the last OWNER cannot be removed or demoted
 **Test:** role matrix and last-owner guard.
 
 ### P5-06 Audit log

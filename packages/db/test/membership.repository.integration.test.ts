@@ -75,6 +75,21 @@ describe.skipIf(!databaseUrl)("organization membership repository", () => {
     });
     const repository = createOrganizationMembershipRepository(db);
 
+    await expect(repository.listMembers(organization.id)).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: owner.user.id,
+          email: ownerInput.email,
+          role: MemberRole.OWNER,
+        }),
+        expect.objectContaining({
+          userId: member.user.id,
+          email: memberInput.email,
+          role: MemberRole.AGENT,
+        }),
+      ]),
+    );
+
     await expect(
       repository.changeRole(organization.id, owner.user.id, { role: MemberRole.ADMIN }),
     ).rejects.toBeInstanceOf(LastOrganizationOwnerError);

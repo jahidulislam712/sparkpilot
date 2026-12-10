@@ -74,6 +74,18 @@ function createApplication(role = MemberRole.OWNER) {
     acceptWithSignup: vi.fn(),
   };
   const membershipService: MembershipService = {
+    list: vi.fn().mockResolvedValue({
+      data: [
+        {
+          userId: "user-2",
+          email: "agent@example.test",
+          name: "Agent",
+          role: MemberRole.AGENT,
+          joinedAt: "2026-12-09T00:00:00.000Z",
+        },
+      ],
+      meta: { total: 1 },
+    }),
     changeRole: vi.fn().mockResolvedValue({
       userId: "user-2",
       role: MemberRole.ADMIN,
@@ -358,6 +370,30 @@ describe("tenant organization routes", () => {
     expect(invitationService.accept).not.toHaveBeenCalled();
   });
 
+  it("lists all organization members with read permission", async () => {
+    const { app, membershipService } = createApplication();
+    const token = await bearerToken();
+
+    const listed = await request(app)
+      .get(`/api/v1/orgs/${organization.id}/members`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({
+      data: [
+        {
+          userId: "user-2",
+          email: "agent@example.test",
+          name: "Agent",
+          role: MemberRole.AGENT,
+          joinedAt: "2026-12-09T00:00:00.000Z",
+        },
+      ],
+      meta: { total: 1 },
+    });
+    expect(membershipService.list).toHaveBeenCalledWith(organization.id);
+  });
+
   it("changes and removes members with the member permissions", async () => {
     const { app, membershipService } = createApplication();
     const token = await bearerToken();
@@ -396,12 +432,17 @@ describe("tenant organization routes", () => {
     const deniedRemove = await request(agent.app)
       .delete(`/api/v1/orgs/${organization.id}/members/user-2`)
       .set("Authorization", `Bearer ${agentToken}`);
+    const deniedList = await request(agent.app)
+      .get(`/api/v1/orgs/${organization.id}/members`)
+      .set("Authorization", `Bearer ${agentToken}`);
 
     expect(invalid.status).toBe(400);
     expect(owner.membershipService.changeRole).not.toHaveBeenCalled();
     expect(deniedChange.status).toBe(403);
     expect(deniedRemove.status).toBe(403);
+    expect(deniedList.status).toBe(403);
     expect(agent.membershipService.changeRole).not.toHaveBeenCalled();
     expect(agent.membershipService.remove).not.toHaveBeenCalled();
+    expect(agent.membershipService.list).not.toHaveBeenCalled();
   });
 });

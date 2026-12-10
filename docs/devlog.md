@@ -148,6 +148,7 @@
 ## P5-05: Member management
 
 - Added guarded role-change and removal endpoints with shared member role validation.
+- Added tenant member listing with `MEMBERS_READ` permission and `{ data, meta }` response shape.
 - Protected the last organization owner in transactional repository operations.
 - Added API, service, role-matrix, and real-Postgres repository regression tests.
 

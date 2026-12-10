@@ -1,11 +1,13 @@
 import type {
   ChangeOrganizationMemberRoleInput,
+  OrganizationMemberListResource,
   OrganizationMemberResource,
 } from "@sparkpilot/shared";
 
 import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface OrganizationMembershipRepository {
+  listMembers(organizationId: string): Promise<OrganizationMemberListResource[]>;
   changeRole(
     organizationId: string,
     userId: string,
@@ -25,6 +27,34 @@ export function createOrganizationMembershipRepository(
   db: DatabaseClient,
 ): OrganizationMembershipRepository {
   return {
+    async listMembers(organizationId) {
+      const memberships = await db.orm.public.Membership.where({ organizationId })
+        .select("userId", "role", "createdAt")
+        .all();
+
+      const members = await Promise.all(
+        memberships.map(async (membership) => {
+          const user = await db.orm.public.User.whereUnique({ id: membership.userId })
+            .select("id", "email", "name")
+            .first();
+          if (!user) {
+            return null;
+          }
+          return {
+            userId: user.id,
+            email: user.email,
+            name: user.name,
+            role: membership.role,
+            joinedAt: membership.createdAt.toISOString(),
+          };
+        }),
+      );
+
+      return members
+        .filter((member): member is OrganizationMemberListResource => member !== null)
+        .sort((left, right) => left.name.localeCompare(right.name));
+    },
+
     async changeRole(organizationId, userId, input) {
       return db.transaction(async (tx) => {
         await tx.orm.public.Organization.whereUnique({ id: organizationId })

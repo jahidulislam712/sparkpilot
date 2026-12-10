@@ -8,6 +8,7 @@ function createRepository(
   overrides: Partial<OrganizationMembershipRepository> = {},
 ): OrganizationMembershipRepository {
   return {
+    listMembers: vi.fn().mockResolvedValue([]),
     changeRole: vi.fn().mockResolvedValue({
       userId: "user-2",
       role: MemberRole.ADMIN,
@@ -18,6 +19,27 @@ function createRepository(
 }
 
 describe("membership service", () => {
+  it("lists members with total metadata", async () => {
+    const members = [
+      {
+        userId: "user-2",
+        email: "agent@example.test",
+        name: "Agent",
+        role: MemberRole.AGENT,
+        joinedAt: "2026-12-09T00:00:00.000Z",
+      },
+    ];
+    const repository = createRepository({
+      listMembers: vi.fn().mockResolvedValue(members),
+    });
+    const service = createMembershipService(repository);
+
+    await expect(service.list("org-1")).resolves.toEqual({
+      data: members,
+      meta: { total: 1 },
+    });
+  });
+
   it("changes an existing member role", async () => {
     const repository = createRepository();
     const service = createMembershipService(repository);

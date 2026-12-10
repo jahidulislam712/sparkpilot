@@ -14,6 +14,7 @@ export function createOrganizationModule(
     service,
     invitationService,
     membershipService ?? {
+      list: async () => ({ data: [], meta: { total: 0 } }),
       changeRole: async () => {
         throw new Error("Membership service is unavailable");
       },

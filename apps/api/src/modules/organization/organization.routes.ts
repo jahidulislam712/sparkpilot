@@ -82,6 +82,14 @@ export function createOrganizationRouter(
     controller.revokeInvitation,
   );
 
+  router.get(
+    "/:orgId/members",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.MEMBERS_READ),
+    controller.listMembers,
+  );
   router.patch(
     "/:orgId/members/:memberId",
     guards.authenticate,

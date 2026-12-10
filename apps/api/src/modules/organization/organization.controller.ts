@@ -25,6 +25,7 @@ export interface OrganizationController {
   listMine: RequestHandler;
   get: RequestHandler;
   update: RequestHandler;
+  listMembers: RequestHandler;
   changeMemberRole: RequestHandler;
   removeMember: RequestHandler;
   createInvitation: RequestHandler;
@@ -91,6 +92,11 @@ export function createOrganizationController(
     response.status(200).json(organization);
   };
 
+  const listMembers: RequestHandler = async (request, response) => {
+    const result = await membershipService.list(getOrganizationId(request));
+    response.status(200).json(result);
+  };
+
   const changeMemberRole: RequestHandler = async (request, response) => {
     const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
     const input = getValidatedBody<ChangeOrganizationMemberRoleInput>(request);
@@ -153,6 +159,7 @@ export function createOrganizationController(
     listMine,
     get,
     update,
+    listMembers,
     changeMemberRole,
     removeMember,
     createInvitation,

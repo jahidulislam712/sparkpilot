@@ -122,3 +122,11 @@ export interface OrganizationMemberResource {
   userId: string;
   role: MemberRole;
 }
+
+export interface OrganizationMemberListResource {
+  userId: string;
+  email: string;
+  name: string;
+  role: MemberRole;
+  joinedAt: string;
+}
