@@ -58,3 +58,4 @@
 | next-themes                     |            0.4.6 | System-aware dark mode |
 | Sonner                          |            2.0.8 | Toast notifications |
 | Vitest                          |            5.1.2 | Web utility unit tests |
+| TanStack Query                  |            5.108.7 | React server-state caching and mutations |

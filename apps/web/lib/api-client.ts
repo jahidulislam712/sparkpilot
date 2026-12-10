@@ -1,0 +1,264 @@
+"use client";
+
+export interface ApiProblem {
+  status: number;
+  code: string;
+  message: string;
+  details: unknown;
+  requestId?: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
+  readonly requestId?: string;
+
+  constructor(problem: ApiProblem) {
+    super(problem.message);
+    this.name = "ApiError";
+    this.status = problem.status;
+    this.code = problem.code;
+    this.details = problem.details;
+    if (problem.requestId !== undefined) {
+      this.requestId = problem.requestId;
+    }
+  }
+}
+
+export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
+  body?: unknown;
+  accessToken?: string;
+  skipAuthRefresh?: boolean;
+  retriedAfterRefresh?: boolean;
+}
+
+interface RefreshResult {
+  accessToken: string;
+  tokenType: "Bearer";
+  expiresIn: number;
+}
+
+const refreshableAuthErrors = new Set(["ACCESS_TOKEN_REQUIRED", "INVALID_ACCESS_TOKEN"]);
+
+let accessToken: string | undefined;
+let refreshPromise: Promise<RefreshResult> | undefined;
+let sessionExpirationNotified = false;
+const sessionExpiredHandlers = new Set<() => void>();
+
+export function setApiAccessToken(token: string | undefined): void {
+  accessToken = token;
+  if (token !== undefined) {
+    sessionExpirationNotified = false;
+  }
+}
+
+export function getApiAccessToken(): string | undefined {
+  return accessToken;
+}
+
+export function clearApiSession(): void {
+  accessToken = undefined;
+  refreshPromise = undefined;
+}
+
+export function registerSessionExpiredHandler(handler: () => void): () => void {
+  sessionExpiredHandlers.add(handler);
+  return () => sessionExpiredHandlers.delete(handler);
+}
+
+function notifySessionExpired(): void {
+  if (sessionExpirationNotified) {
+    return;
+  }
+  sessionExpirationNotified = true;
+  for (const handler of sessionExpiredHandlers) {
+    handler();
+  }
+}
+
+function getApiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  return configured ? `${configured}/api/v1` : "/api/v1";
+}
+
+function normalizeProblem(status: number, payload: unknown, requestId?: string): ApiProblem {
+  const requestIdField =
+    requestId !== undefined
+      ? { requestId }
+      : typeof payload === "object" &&
+          payload !== null &&
+          typeof (payload as Record<string, unknown>).requestId === "string"
+        ? { requestId: (payload as Record<string, unknown>).requestId as string }
+        : {};
+
+  if (typeof payload === "object" && payload !== null) {
+    const record = payload as Record<string, unknown>;
+    const nested = record.error;
+
+    if (typeof nested === "object" && nested !== null) {
+      const error = nested as Record<string, unknown>;
+      return {
+        status,
+        code: typeof error.code === "string" ? error.code : "UNKNOWN_ERROR",
+        message:
+          status >= 500
+            ? "Something went wrong. Please try again."
+            : typeof error.message === "string"
+              ? error.message
+              : "Request failed",
+        details: error.details ?? null,
+        ...requestIdField,
+      };
+    }
+
+    if (typeof record.code === "string" || typeof record.detail === "string") {
+      return {
+        status,
+        code: typeof record.code === "string" ? record.code : "UNKNOWN_ERROR",
+        message:
+          status >= 500
+            ? "Something went wrong. Please try again."
+            : typeof record.detail === "string"
+              ? record.detail
+              : typeof record.title === "string"
+                ? record.title
+                : "Request failed",
+        details: record.details ?? null,
+        ...requestIdField,
+      };
+    }
+  }
+
+  return {
+    status,
+    code: "UNKNOWN_ERROR",
+    message: "Request failed",
+    details: null,
+    ...requestIdField,
+  };
+}
+
+async function readResponse<T>(response: Response): Promise<T> {
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const contentType = response.headers.get("content-type");
+  if (contentType?.includes("application/json")) {
+    return (await response.json()) as T;
+  }
+
+  return (await response.text()) as T;
+}
+
+function refreshAccessToken(): Promise<RefreshResult> {
+  if (!refreshPromise) {
+    refreshPromise = apiFetch<RefreshResult>("/auth/refresh", {
+      method: "POST",
+      skipAuthRefresh: true,
+    })
+      .then((result) => {
+        setApiAccessToken(result.accessToken);
+        return result;
+      })
+      .catch((error: unknown) => {
+        clearApiSession();
+        notifySessionExpired();
+        throw error;
+      })
+      .finally(() => {
+        refreshPromise = undefined;
+      });
+  }
+
+  return refreshPromise;
+}
+
+export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const {
+    body,
+    accessToken: requestAccessToken,
+    skipAuthRefresh,
+    retriedAfterRefresh,
+    ...requestInit
+  } = options;
+  const token = requestAccessToken ?? accessToken;
+  const headers = new Headers(requestInit.headers);
+
+  if (body !== undefined) {
+    if (!headers.has("content-type")) {
+      headers.set("content-type", "application/json");
+    }
+  }
+  if (token) {
+    headers.set("authorization", `Bearer ${token}`);
+  }
+
+  const fetchOptions: RequestInit = {
+    ...requestInit,
+    headers,
+    credentials: "include",
+  };
+  if (body !== undefined) {
+    fetchOptions.body = JSON.stringify(body);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`,
+      fetchOptions,
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+
+    throw new ApiError({
+      status: 0,
+      code: "NETWORK_ERROR",
+      message: "Network request failed",
+      details: null,
+    });
+  }
+
+  if (!response.ok) {
+    const requestId = response.headers.get("x-request-id") ?? undefined;
+    let payload: unknown;
+
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    const problem = normalizeProblem(response.status, payload, requestId);
+    const normalizedPath = path.split("?")[0]?.replace(/^\//, "");
+    const isLoginRequest = normalizedPath === "auth/login";
+    const canRefresh =
+      response.status === 401 &&
+      refreshableAuthErrors.has(problem.code) &&
+      !skipAuthRefresh &&
+      !isLoginRequest;
+
+    if (canRefresh) {
+      const refreshed = await refreshAccessToken();
+      return apiFetch<T>(path, {
+        ...options,
+        accessToken: refreshed.accessToken,
+        skipAuthRefresh: true,
+        retriedAfterRefresh: true,
+      });
+    }
+
+    if (response.status === 401 && refreshableAuthErrors.has(problem.code) && retriedAfterRefresh) {
+      clearApiSession();
+      notifySessionExpired();
+    }
+
+    throw new ApiError(problem);
+  }
+
+  return readResponse<T>(response);
+}

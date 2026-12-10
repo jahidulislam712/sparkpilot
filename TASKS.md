@@ -246,8 +246,8 @@ Goal: empty workspace every later chunk plugs into.
 - [x] shadcn/ui, dark mode, toasts; layouts: marketing, auth, dashboard (sidebar, topbar)
 
 ### P7-02 API client and TanStack Query
-- [ ] Typed `apiFetch` (credentials, error normalization, single-flight refresh on 401), query-key factory, default stale times, global error toast
-**Test:** MSW test for 401 → refresh → retry.
+- [x] Typed `apiFetch` (credentials, error normalization, single-flight refresh on 401), query-key factory, default stale times, global error toast
+**Test:** Vitest mocked-fetch test for 401 → refresh → retry.
 
 ### P7-03 Auth pages
 - [ ] Register, login, verify-email, forgot/reset (React Hook Form + Zod)

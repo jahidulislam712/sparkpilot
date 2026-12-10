@@ -54,6 +54,12 @@
 - Added shadcn-style UI primitives, system-aware dark mode, theme controls, and Sonner toasts.
 - Added marketing, auth, and dashboard route shells with responsive sidebar and topbar layouts.
 
+## P7-02: API client and TanStack Query
+
+- Added typed credentialed API requests with normalized errors and single-flight 401 refresh.
+- Added TanStack Query provider, query-key factories, cache defaults, and global query/mutation error toasts.
+- Limited refresh to access-token failures; clear cached data and notify on session expiry.
+
 ## P3-01: API middleware chain
 
 - Split API startup configuration from app construction and added HTTP shutdown handling.

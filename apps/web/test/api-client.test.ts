@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiFetch, clearApiSession, setApiAccessToken } from "../lib/api-client";
+import { bindSessionExpiration, createQueryClient } from "../lib/query-client";
+
+process.env.NEXT_PUBLIC_API_URL = "http://127.0.0.1:3100";
+
+const fetchMock = vi.fn<typeof fetch>();
+
+function jsonResponse(payload: unknown, status = 200, headers: HeadersInit = {}): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "content-type": "application/json", ...Object.fromEntries(new Headers(headers)) },
+  });
+}
+
+function authError(code: string, message = code): Response {
+  return jsonResponse({ error: { code, message, details: null } }, 401);
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  clearApiSession();
+});
+
+afterEach(() => {
+  clearApiSession();
+  vi.unstubAllGlobals();
+});
+
+describe("apiFetch", () => {
+  it("uses one refresh request for concurrent expired-token requests", async () => {
+    let refreshRequests = 0;
+    let protectedRequests = 0;
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/auth/refresh")) {
+        refreshRequests += 1;
+        return jsonResponse({
+          accessToken: "fresh-token",
+          tokenType: "Bearer",
+          expiresIn: 900,
+        });
+      }
+
+      protectedRequests += 1;
+      const authorization = new Headers(init?.headers).get("authorization");
+      if (authorization !== "Bearer fresh-token") {
+        return authError("ACCESS_TOKEN_REQUIRED");
+      }
+      return jsonResponse({ ok: true });
+    });
+
+    setApiAccessToken("expired-token");
+
+    const [first, second] = await Promise.all([
+      apiFetch<{ ok: boolean }>("/protected"),
+      apiFetch<{ ok: boolean }>("/protected"),
+    ]);
+
+    expect(first).toEqual({ ok: true });
+    expect(second).toEqual({ ok: true });
+    expect(refreshRequests).toBe(1);
+    expect(protectedRequests).toBe(4);
+    expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe("include");
+  });
+
+  it("does not refresh login failures", async () => {
+    fetchMock.mockResolvedValue(authError("INVALID_ACCESS_TOKEN"));
+
+    await expect(
+      apiFetch("/auth/login", { method: "POST", body: { email: "user@example.com" } }),
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      code: "INVALID_ACCESS_TOKEN",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not refresh 401 responses without an access-token error code", async () => {
+    fetchMock.mockResolvedValue(authError("INVALID_CREDENTIALS"));
+
+    await expect(apiFetch("/protected")).rejects.toMatchObject({
+      code: "INVALID_CREDENTIALS",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears cached data and calls onSessionExpired when refresh fails", async () => {
+    const queryClient = createQueryClient();
+    const onSessionExpired = vi.fn();
+    const unbind = bindSessionExpiration(queryClient, onSessionExpired);
+    queryClient.setQueryData(["private"], { value: "cached" });
+
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input).endsWith("/auth/refresh")) {
+        return authError("INVALID_REFRESH_TOKEN");
+      }
+      return authError("INVALID_ACCESS_TOKEN");
+    });
+    setApiAccessToken("expired-token");
+
+    await expect(apiFetch("/protected")).rejects.toMatchObject({
+      code: "INVALID_REFRESH_TOKEN",
+    });
+
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    unbind();
+    queryClient.clear();
+  });
+
+  it("wraps network failures as NETWORK_ERROR and forwards AbortSignal", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+
+    await expect(apiFetch("/offline")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      code: "NETWORK_ERROR",
+    });
+
+    const controller = new AbortController();
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+    await apiFetch("/signal", { signal: controller.signal });
+
+    expect(fetchMock.mock.calls[1]?.[1]?.signal).toBe(controller.signal);
+  });
+
+  it("normalizes API problem responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        { error: { code: "FORBIDDEN", message: "Not allowed", details: { scope: "bots" } } },
+        403,
+        { "x-request-id": "request-123" },
+      ),
+    );
+
+    await expect(apiFetch("/problem")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Not allowed",
+      details: { scope: "bots" },
+      requestId: "request-123",
+    });
+  });
+});
