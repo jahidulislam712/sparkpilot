@@ -43,29 +43,53 @@ describe("organization service", () => {
       statusCode: 404,
       code: "ORGANIZATION_NOT_FOUND",
     });
+
     await expect(service.update("org-1", { name: "Updated" })).rejects.toMatchObject({
       statusCode: 404,
       code: "ORGANIZATION_NOT_FOUND",
     });
   });
 
-  it("generates normalized slugs with a random suffix", () => {
-    expect(organizationSlug("  Café & Co  ").toLowerCase()).toMatch(/^cafe-co-[a-f0-9]{12}$/);
-    expect(organizationSlug("Très Délicieux").length).toBeLessThanOrEqual(52);
-    expect(organizationSlug("Same Name")).not.toBe(organizationSlug("Same Name"));
+  describe("organizationSlug", () => {
+    it("generates normalized slugs", () => {
+      expect(organizationSlug("  Café & Co  ")).toBe("cafe-co");
+      expect(organizationSlug("Très Délicieux")).toBe("tres-delicieux");
+      expect(organizationSlug("Analytical Engines")).toBe("analytical-engines");
+    });
+
+    it("generates deterministic slugs for the same name", () => {
+      expect(organizationSlug("Same Name")).toBe("same-name");
+      expect(organizationSlug("Same Name")).toBe("same-name");
+    });
+
+    it("uses a fallback when the name produces an empty slug", () => {
+      expect(organizationSlug("")).toBe("organization");
+      expect(organizationSlug("!!!")).toBe("organization");
+    });
+
+    it("handles reserved organization slugs", () => {
+      // Assumes "admin" is included in RESERVED_SLUGS.
+      expect(organizationSlug("admin")).toBe("admin-org");
+    });
+
+    it("does not exceed the maximum slug length", () => {
+      expect(organizationSlug("Très Délicieux").length).toBeLessThanOrEqual(52);
+    });
   });
 
   it("creates an organization with a generated slug", async () => {
     const repository = createRepositoryStub();
     const service = createOrganizationService(repository);
 
-    await service.create("user-1", { name: "Analytical Engines" });
+    await service.create("user-1", {
+      name: "Analytical Engines",
+    });
 
     expect(repository.createOrganization).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "user-1",
         name: "Analytical Engines",
-        slug: expect.stringMatching(/^analytical-engines-[a-f0-9]{12}$/),
+        slug: "analytical-engines",
       }),
     );
   });
