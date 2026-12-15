@@ -59,3 +59,10 @@
 | Sonner                          |            2.0.8 | Toast notifications |
 | Vitest                          |            5.1.2 | Web utility unit tests |
 | TanStack Query                  |            5.108.7 | React server-state caching and mutations |
+| React Hook Form                 |           7.93.0 | Auth and dashboard form state |
+| @hookform/resolvers             |           7.0.12 | Zod schema validation for forms |
+| @playwright/test                |           1.65.2 | End-to-end browser tests |
+| @testing-library/react          |           16.3.3 | Auth page component tests |
+| @testing-library/jest-dom       |            8.0.0 | DOM matchers for Vitest |
+| @testing-library/user-event     |          14.6.15 | Simulated user interactions |
+| jsdom                           |           31.0.1 | Browser-like Vitest environment |

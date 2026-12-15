@@ -134,4 +134,23 @@ describe("query client error handling", () => {
     expect(attempts).toBe(1);
     queryClient.clear();
   });
+
+  it("skips mutation toasts when meta.silent is true", async () => {
+    const queryClient = createQueryClient();
+    const mutation = queryClient.getMutationCache().build(queryClient, {
+      meta: { silent: true },
+      mutationFn: async () => {
+        throw new ApiError({
+          status: 400,
+          code: "VALIDATION_ERROR",
+          message: "Handled locally",
+          details: null,
+        });
+      },
+    });
+
+    await expect(mutation.execute(undefined)).rejects.toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
 });

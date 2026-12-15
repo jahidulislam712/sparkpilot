@@ -163,10 +163,13 @@ function refreshAccessToken(): Promise<RefreshResult> {
         return result;
       })
       .catch((error: unknown) => {
-        clearApiSession();
-        notifySessionExpired();
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          clearApiSession();
+          notifySessionExpired();
+        }
         throw error;
       })
+
       .finally(() => {
         refreshPromise = undefined;
       });

@@ -185,3 +185,15 @@
 
 - Added platform-role middleware that rejects missing, disabled, or non-admin users with 403.
 - Serialized first-admin bootstrap with a transaction advisory lock; require verified, enabled users and write system audit records.
+
+## Web auth review fixes
+
+- Verify-email reads tokens from the URL fragment only via a StrictMode-safe ref, with distinct expired/invalid/other failure copy and no manual token form.
+- Auth mutations that render their own errors use `meta: { silent: true }`; resend buttons enforce a visible 60s cooldown and map 429 to a clear message.
+- Exported `PASSWORD_MIN_LENGTH` (12) from `@sparkpilot/shared`, catalogued Zod for web/shared, and added component coverage for fragment tokens, failure texts, and cooldown.
+
+## Web auth hardening follow-ups
+
+- Verify-email uses a `startedRef` guard so StrictMode double effects send one verify request and clears to pathname only.
+- Refresh failures clear the session only on 401/403; network and 5xx keep the cached access token.
+- `getSafeRedirectPath` parses `next` with the URL constructor and rejects open-redirect bypasses.

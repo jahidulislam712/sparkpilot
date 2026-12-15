@@ -15,6 +15,7 @@
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test": "turbo run test",
+    "test:e2e": "pnpm --filter @sparkpilot/web test:e2e",
     "test:unit": "turbo run test:unit",
     "test:integration": "turbo run test:integration",
     "typecheck": "turbo run typecheck",

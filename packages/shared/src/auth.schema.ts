@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const PASSWORD_MIN_LENGTH = 8;
+
 export const PlatformRole = {
   USER: "USER",
   PLATFORM_ADMIN: "PLATFORM_ADMIN",
@@ -11,7 +13,7 @@ export const registerSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
     name: z.string().trim().min(1).max(100),
-    password: z.string().min(6).max(128),
+    password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
   })
   .strict();
 
@@ -20,7 +22,7 @@ export type RegisterInput = z.output<typeof registerSchema>;
 export const loginSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-    password: z.string().min(6).max(128),
+    password: z.string().min(1).max(128),
   })
   .strict();
 
@@ -53,7 +55,7 @@ export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
 export const resetPasswordSchema = z
   .object({
     token: z.string().trim().min(1).max(256),
-    password: z.string().min(6).max(128),
+    password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
   })
   .strict();
 

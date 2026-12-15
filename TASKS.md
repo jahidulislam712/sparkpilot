@@ -250,7 +250,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** Vitest mocked-fetch test for 401 → refresh → retry.
 
 ### P7-03 Auth pages
-- [ ] Register, login, verify-email, forgot/reset (React Hook Form + Zod)
+- [x] Register, login, verify-email, forgot/reset (React Hook Form + Zod)
 **Test:** Playwright register→verify→login.
 
 ### P7-04 Route protection and session

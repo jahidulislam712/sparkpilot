@@ -16,7 +16,7 @@ export default function MarketingPage() {
         </p>
         <div className="flex gap-3">
           <Button asChild size="lg">
-            <Link href="/login">Start free</Link>
+            <Link href="/register">Start free</Link>
           </Button>
           <Button asChild size="lg" variant="outline">
             <Link href="/dashboard">Open dashboard</Link>

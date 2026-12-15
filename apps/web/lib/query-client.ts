@@ -39,7 +39,12 @@ export function createQueryClient(): QueryClient {
       },
     }),
     mutationCache: new MutationCache({
-      onError: toastError,
+      onError: (error, _variables, _context, mutation) => {
+        if (mutation.meta?.silent === true) {
+          return;
+        }
+        toastError(error);
+      },
     }),
     defaultOptions: {
       queries: {

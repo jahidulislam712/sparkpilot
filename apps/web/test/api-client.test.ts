@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiFetch, clearApiSession, setApiAccessToken } from "../lib/api-client";
+import { apiFetch, clearApiSession, getApiAccessToken, setApiAccessToken } from "../lib/api-client";
 import { bindSessionExpiration, createQueryClient } from "../lib/query-client";
 
 process.env.NEXT_PUBLIC_API_URL = "http://127.0.0.1:3100";
@@ -90,7 +90,7 @@ describe("apiFetch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("clears cached data and calls onSessionExpired when refresh fails", async () => {
+  it("clears the session when refresh fails with 401", async () => {
     const queryClient = createQueryClient();
     const onSessionExpired = vi.fn();
     const unbind = bindSessionExpiration(queryClient, onSessionExpired);
@@ -108,8 +108,53 @@ describe("apiFetch", () => {
       code: "INVALID_REFRESH_TOKEN",
     });
 
+    expect(getApiAccessToken()).toBeUndefined();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    unbind();
+    queryClient.clear();
+  });
+
+  it("keeps the session when refresh fails with NETWORK_ERROR or 5xx", async () => {
+    const queryClient = createQueryClient();
+    const onSessionExpired = vi.fn();
+    const unbind = bindSessionExpiration(queryClient, onSessionExpired);
+    queryClient.setQueryData(["private"], { value: "cached" });
+
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input).endsWith("/auth/refresh")) {
+        throw new TypeError("fetch failed");
+      }
+      return authError("INVALID_ACCESS_TOKEN");
+    });
+    setApiAccessToken("expired-token");
+
+    await expect(apiFetch("/protected")).rejects.toMatchObject({
+      code: "NETWORK_ERROR",
+      status: 0,
+    });
+
+    expect(getApiAccessToken()).toBe("expired-token");
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
+    expect(onSessionExpired).not.toHaveBeenCalled();
+
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input).endsWith("/auth/refresh")) {
+        return jsonResponse(
+          { error: { code: "INTERNAL_SERVER_ERROR", message: "boom", details: null } },
+          503,
+        );
+      }
+      return authError("INVALID_ACCESS_TOKEN");
+    });
+
+    await expect(apiFetch("/protected")).rejects.toMatchObject({
+      status: 503,
+      code: "INTERNAL_SERVER_ERROR",
+    });
+
+    expect(getApiAccessToken()).toBe("expired-token");
+    expect(onSessionExpired).not.toHaveBeenCalled();
     unbind();
     queryClient.clear();
   });
