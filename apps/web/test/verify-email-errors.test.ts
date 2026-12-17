@@ -10,7 +10,7 @@ describe("verify email failure copy", () => {
         new ApiError({
           status: 410,
           code: "VERIFICATION_TOKEN_EXPIRED",
-          message: "Expired",
+          detail: "Expired",
           details: null,
         }),
       ),
@@ -21,7 +21,7 @@ describe("verify email failure copy", () => {
         new ApiError({
           status: 400,
           code: "VERIFICATION_TOKEN_INVALID",
-          message: "Invalid",
+          detail: "Invalid",
           details: null,
         }),
       ),
@@ -32,7 +32,7 @@ describe("verify email failure copy", () => {
         new ApiError({
           status: 503,
           code: "INTERNAL_SERVER_ERROR",
-          message: "boom",
+          detail: "boom",
           details: null,
         }),
       ),

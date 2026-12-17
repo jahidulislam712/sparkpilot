@@ -3,7 +3,7 @@
 export interface ApiProblem {
   status: number;
   code: string;
-  message: string;
+  detail: string;
   details: unknown;
   requestId?: string;
 }
@@ -15,7 +15,7 @@ export class ApiError extends Error {
   readonly requestId?: string;
 
   constructor(problem: ApiProblem) {
-    super(problem.message);
+    super(problem.detail);
     this.name = "ApiError";
     this.status = problem.status;
     this.code = problem.code;
@@ -94,29 +94,12 @@ function normalizeProblem(status: number, payload: unknown, requestId?: string):
 
   if (typeof payload === "object" && payload !== null) {
     const record = payload as Record<string, unknown>;
-    const nested = record.error;
-
-    if (typeof nested === "object" && nested !== null) {
-      const error = nested as Record<string, unknown>;
-      return {
-        status,
-        code: typeof error.code === "string" ? error.code : "UNKNOWN_ERROR",
-        message:
-          status >= 500
-            ? "Something went wrong. Please try again."
-            : typeof error.message === "string"
-              ? error.message
-              : "Request failed",
-        details: error.details ?? null,
-        ...requestIdField,
-      };
-    }
 
     if (typeof record.code === "string" || typeof record.detail === "string") {
       return {
         status,
         code: typeof record.code === "string" ? record.code : "UNKNOWN_ERROR",
-        message:
+        detail:
           status >= 500
             ? "Something went wrong. Please try again."
             : typeof record.detail === "string"
@@ -133,7 +116,7 @@ function normalizeProblem(status: number, payload: unknown, requestId?: string):
   return {
     status,
     code: "UNKNOWN_ERROR",
-    message: "Request failed",
+    detail: "Request failed",
     details: null,
     ...requestIdField,
   };
@@ -154,10 +137,19 @@ async function readResponse<T>(response: Response): Promise<T> {
 
 function refreshAccessToken(): Promise<RefreshResult> {
   if (!refreshPromise) {
-    refreshPromise = apiFetch<RefreshResult>("/auth/refresh", {
-      method: "POST",
-      skipAuthRefresh: true,
-    })
+    const refresh = () =>
+      apiFetch<RefreshResult>("/auth/refresh", {
+        method: "POST",
+        skipAuthRefresh: true,
+      });
+
+    // One refresh at a time across all tabs. Falls back to a direct call without Web Locks.
+    const guarded =
+      typeof navigator !== "undefined" && navigator.locks
+        ? navigator.locks.request("sparkpilot_refresh", refresh)
+        : refresh();
+
+    refreshPromise = guarded
       .then((result) => {
         setApiAccessToken(result.accessToken);
         return result;
@@ -221,7 +213,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     throw new ApiError({
       status: 0,
       code: "NETWORK_ERROR",
-      message: "Network request failed",
+      detail: "Network request failed",
       details: null,
     });
   }

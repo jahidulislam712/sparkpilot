@@ -15,7 +15,17 @@ function jsonResponse(payload: unknown, status = 200, headers: HeadersInit = {})
 }
 
 function authError(code: string, message = code): Response {
-  return jsonResponse({ error: { code, message, details: null } }, 401);
+  return jsonResponse(
+    {
+      type: "about:blank",
+      title: "Unauthorized",
+      status: 401,
+      detail: message,
+      code,
+      details: null,
+    },
+    401,
+  );
 }
 
 beforeEach(() => {
@@ -141,7 +151,14 @@ describe("apiFetch", () => {
     fetchMock.mockImplementation(async (input) => {
       if (String(input).endsWith("/auth/refresh")) {
         return jsonResponse(
-          { error: { code: "INTERNAL_SERVER_ERROR", message: "boom", details: null } },
+          {
+            type: "about:blank",
+            title: "Service Unavailable",
+            status: 503,
+            detail: "boom",
+            code: "INTERNAL_SERVER_ERROR",
+            details: null,
+          },
           503,
         );
       }
@@ -178,7 +195,14 @@ describe("apiFetch", () => {
   it("normalizes API problem responses", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(
-        { error: { code: "FORBIDDEN", message: "Not allowed", details: { scope: "bots" } } },
+        {
+          type: "about:blank",
+          title: "Forbidden",
+          status: 403,
+          detail: "Not allowed",
+          code: "FORBIDDEN",
+          details: { scope: "bots" },
+        },
         403,
         { "x-request-id": "request-123" },
       ),

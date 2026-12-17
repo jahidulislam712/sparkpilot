@@ -33,6 +33,27 @@ Both modes return `{ data, pagination }`.
 Page metadata includes `page`, `limit`, `total`, `totalPages`, `hasNextPage`, and `hasPreviousPage`.
 Cursor metadata includes `limit`, `cursor`, `nextCursor`, and `hasMore`.
 
+## Error responses
+
+Errors use RFC 9457 `application/problem+json` responses with SparkPilot extension fields:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Request validation failed",
+  "code": "VALIDATION_ERROR",
+  "requestId": "request-id",
+  "details": [{ "field": "email", "message": "Invalid email" }]
+}
+```
+
+`status` matches the HTTP status. `detail` describes the error; `code` is stable for client handling.
+`details` contains validation or domain-specific data, or `null`. `requestId` matches the `X-Request-Id` response header.
+Clients must not expect the legacy `{ "error": { "message": ... } }` envelope.
+Unexpected server errors expose a generic `detail` in production and never include stack traces.
+
 ## Registration
 
 `POST /auth/register` accepts:

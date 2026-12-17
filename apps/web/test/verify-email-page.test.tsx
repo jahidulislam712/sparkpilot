@@ -83,7 +83,7 @@ describe("VerifyEmailPage", () => {
       new ApiError({
         status: 410,
         code: "VERIFICATION_TOKEN_EXPIRED",
-        message: "Expired",
+        detail: "Expired",
         details: null,
       }),
     );
@@ -100,7 +100,7 @@ describe("VerifyEmailPage", () => {
       new ApiError({
         status: 400,
         code: "VERIFICATION_TOKEN_INVALID",
-        message: "Invalid",
+        detail: "Invalid",
         details: null,
       }),
     );
@@ -117,7 +117,7 @@ describe("VerifyEmailPage", () => {
       new ApiError({
         status: 0,
         code: "NETWORK_ERROR",
-        message: "Network request failed",
+        detail: "Network request failed",
         details: null,
       }),
     );

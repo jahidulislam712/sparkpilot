@@ -17,7 +17,7 @@ describe("query client error handling", () => {
     const forbidden = new ApiError({
       status: 403,
       code: "FORBIDDEN",
-      message: "Not allowed",
+      detail: "Not allowed",
       details: null,
     });
 
@@ -60,7 +60,7 @@ describe("query client error handling", () => {
           throw new ApiError({
             status: 401,
             code: "INVALID_ACCESS_TOKEN",
-            message: "Expired",
+            detail: "Expired",
             details: null,
           });
         },
@@ -74,7 +74,7 @@ describe("query client error handling", () => {
         throw new ApiError({
           status: 401,
           code: "INVALID_ACCESS_TOKEN",
-          message: "Expired",
+          detail: "Expired",
           details: null,
         });
       },
@@ -90,7 +90,7 @@ describe("query client error handling", () => {
           throw new ApiError({
             status: 503,
             code: "INTERNAL_SERVER_ERROR",
-            message: "Sensitive server text",
+            detail: "Sensitive server text",
             details: null,
           });
         },
@@ -124,7 +124,7 @@ describe("query client error handling", () => {
           throw new ApiError({
             status: 403,
             code: "FORBIDDEN",
-            message: "Not allowed",
+            detail: "Not allowed",
             details: null,
           });
         },
@@ -143,7 +143,7 @@ describe("query client error handling", () => {
         throw new ApiError({
           status: 400,
           code: "VALIDATION_ERROR",
-          message: "Handled locally",
+          detail: "Handled locally",
           details: null,
         });
       },

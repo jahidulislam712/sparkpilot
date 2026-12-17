@@ -45,12 +45,15 @@ describe("GET /health/live", () => {
       const response = await request(app).get("/health/ready");
 
       expect(response.status).toBe(503);
-      expect(response.body).toEqual({
-        error: {
-          code: "DATABASE_UNAVAILABLE",
-          message: "Database is unavailable",
-          details: null,
-        },
+      expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
+      expect(response.body).toMatchObject({
+        type: "about:blank",
+        title: "Service Unavailable",
+        status: 503,
+        detail: "Database is unavailable",
+        code: "DATABASE_UNAVAILABLE",
+        requestId: response.headers["x-request-id"],
+        details: null,
       });
     });
   });
@@ -141,15 +144,18 @@ describe("P3-02 errors and validation", () => {
       .send({ email: "invalid", age: -1 });
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Request validation failed",
-        details: [
-          { field: "email", message: expect.any(String) },
-          { field: "age", message: expect.any(String) },
-        ],
-      },
+    expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
+    expect(response.body).toMatchObject({
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "Request validation failed",
+      code: "VALIDATION_ERROR",
+      requestId: response.headers["x-request-id"],
+      details: [
+        { field: "email", message: expect.any(String) },
+        { field: "age", message: expect.any(String) },
+      ],
     });
   });
 
@@ -166,8 +172,9 @@ describe("P3-02 errors and validation", () => {
       const response = await request(app).get("/health/live");
 
       expect(response.status).toBe(429);
-      expect(response.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+      expect(response.body.code).toBe("RATE_LIMIT_EXCEEDED");
       expect(response.headers["retry-after"]).toBeDefined();
+      expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
     });
 
     it("returns 429 on the 11th auth attempt within one minute", async () => {
@@ -204,8 +211,9 @@ describe("P3-02 errors and validation", () => {
         .send({ email: "ada@example.com", password: "correct horse battery" });
 
       expect(response.status).toBe(429);
-      expect(response.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+      expect(response.body.code).toBe("RATE_LIMIT_EXCEEDED");
       expect(response.headers["retry-after"]).toBeDefined();
+      expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
     });
   });
 
@@ -213,10 +221,10 @@ describe("P3-02 errors and validation", () => {
     const response = await request(createApp()).get("/missing");
 
     expect(response.status).toBe(404);
-    expect(response.body.error.code).toBe("NOT_FOUND");
+    expect(response.body.code).toBe("NOT_FOUND");
   });
 
-  it("uses the consistent envelope for AppError", async () => {
+  it("returns RFC 9457 problem details for AppError", async () => {
     const app = createApp({}, (configuredApp) => {
       configuredApp.get("/test/app-error", (_request, _response, next) => {
         next(new AppError(409, "CONFLICT", "Resource already exists", { resource: "bot" }));
@@ -226,12 +234,15 @@ describe("P3-02 errors and validation", () => {
     const response = await request(app).get("/test/app-error");
 
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({
-      error: {
-        code: "CONFLICT",
-        message: "Resource already exists",
-        details: { resource: "bot" },
-      },
+    expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
+    expect(response.body).toMatchObject({
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "Resource already exists",
+      code: "CONFLICT",
+      requestId: response.headers["x-request-id"],
+      details: { resource: "bot" },
     });
   });
 
@@ -248,6 +259,8 @@ describe("P3-02 errors and validation", () => {
       .send('{"email":');
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("INVALID_JSON");
+    expect(response.body.code).toBe("INVALID_JSON");
+    expect(response.body.detail).toBe("Request body contains invalid JSON");
+    expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
   });
 });

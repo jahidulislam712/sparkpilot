@@ -189,7 +189,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .set("Authorization", `Bearer ${wrongAccountToken}`)
       .send({ token });
     expect(wrongAccountAcceptance.status).toBe(403);
-    expect(wrongAccountAcceptance.body.error.code).toBe("INVITATION_EMAIL_MISMATCH");
+    expect(wrongAccountAcceptance.body.code).toBe("INVITATION_EMAIL_MISMATCH");
 
     const inviteeToken = await bearerToken(invitee.user.id);
     const accepted = await request(app)
@@ -215,7 +215,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .set("Authorization", `Bearer ${inviteeToken}`)
       .send({ token });
     expect(replay.status).toBe(400);
-    expect(replay.body.error.code).toBe("INVALID_INVITATION_TOKEN");
+    expect(replay.body.code).toBe("INVALID_INVITATION_TOKEN");
     expect(
       (
         await request(app)
@@ -239,7 +239,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .set("Authorization", `Bearer ${await bearerToken(revokedInvitee.user.id)}`)
       .send({ token: revokedToken });
     expect(revokedAcceptance.status).toBe(400);
-    expect(revokedAcceptance.body.error.code).toBe("INVALID_INVITATION_TOKEN");
+    expect(revokedAcceptance.body.code).toBe("INVALID_INVITATION_TOKEN");
     expect(
       (
         await request(app)

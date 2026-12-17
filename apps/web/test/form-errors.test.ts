@@ -16,7 +16,7 @@ describe("applyApiFormErrors", () => {
     const error = new ApiError({
       status: 400,
       code: "VALIDATION_ERROR",
-      message: "Request validation failed",
+      detail: "Request validation failed",
       details: [
         { field: "email", message: "Invalid email address" },
         { field: "ignoredField", message: "Ignored" },
@@ -46,7 +46,7 @@ describe("applyApiFormErrors", () => {
     const serverError = new ApiError({
       status: 500,
       code: "INTERNAL_SERVER_ERROR",
-      message: "Database stack details",
+      detail: "Database stack details",
       details: null,
     });
     expect(applyApiFormErrors(serverError, setError, new Set(["email"]))).toEqual({
@@ -57,7 +57,7 @@ describe("applyApiFormErrors", () => {
     const conflictError = new ApiError({
       status: 409,
       code: "EMAIL_ALREADY_REGISTERED",
-      message: "Email address is already registered",
+      detail: "Email address is already registered",
       details: null,
     });
     expect(applyApiFormErrors(conflictError, setError, new Set(["email"]))).toEqual({

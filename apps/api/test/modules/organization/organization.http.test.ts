@@ -153,7 +153,7 @@ describe("organization collection routes", () => {
     const response = await request(app).post("/api/v1/orgs/invitations/preview").send({});
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(invitationService.preview).not.toHaveBeenCalled();
   });
 
@@ -220,7 +220,7 @@ describe("organization collection routes", () => {
       .send({ name: "" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(organizationService.create).not.toHaveBeenCalled();
   });
 });
@@ -278,13 +278,13 @@ describe("tenant organization routes", () => {
       .send({ name: "Unauthorized" });
 
     expect(missingAccess.status).toBe(404);
-    expect(missingAccess.body.error.code).toBe("ORGANIZATION_NOT_FOUND");
+    expect(missingAccess.body.code).toBe("ORGANIZATION_NOT_FOUND");
     expect(missingRead.status).toBe(404);
-    expect(missingRead.body.error.code).toBe("ORGANIZATION_NOT_FOUND");
+    expect(missingRead.body.code).toBe("ORGANIZATION_NOT_FOUND");
     expect(nonMember.organizationService.update).not.toHaveBeenCalled();
     expect(nonMember.organizationService.get).not.toHaveBeenCalled();
     expect(deniedUpdate.status).toBe(403);
-    expect(deniedUpdate.body.error.code).toBe("PERMISSION_DENIED");
+    expect(deniedUpdate.body.code).toBe("PERMISSION_DENIED");
     expect(viewer.organizationService.update).not.toHaveBeenCalled();
   });
 
@@ -298,7 +298,7 @@ describe("tenant organization routes", () => {
       .send({});
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(organizationService.update).not.toHaveBeenCalled();
   });
 

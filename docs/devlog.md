@@ -68,7 +68,7 @@
 ## P3-02: Errors and validation
 
 - Added typed AppError handling, JSON 404 responses, and Zod request validation.
-- Added consistent error envelopes and safe malformed JSON or payload limit responses.
+- Added RFC 9457 problem details and safe malformed JSON or payload limit responses.
 
 ## P3-03: Health and readiness
 
@@ -197,3 +197,8 @@
 - Verify-email uses a `startedRef` guard so StrictMode double effects send one verify request and clears to pathname only.
 - Refresh failures clear the session only on 401/403; network and 5xx keep the cached access token.
 - `getSafeRedirectPath` parses `next` with the URL constructor and rejects open-redirect bypasses.
+
+## RFC 9457 error contract
+
+- API errors and rate-limit failures now use `application/problem+json`; API tests assert top-level problem fields.
+- Documented the problem response fields and updated the web client tests to use `detail` instead of legacy `message`.

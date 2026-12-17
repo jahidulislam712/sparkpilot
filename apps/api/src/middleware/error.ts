@@ -2,11 +2,61 @@ import type { NextFunction, Request, Response } from "express";
 
 import { env } from "@sparkpilot/config/env";
 import { AppError } from "../errors/AppError.js";
+import { STATUS_CODES } from "node:http";
 
 interface HttpError extends Error {
   status?: number;
   statusCode?: number;
   type?: string;
+}
+
+interface Problem {
+  status: number;
+  code: string;
+  detail: string;
+  details: unknown;
+}
+
+function toProblem(error: unknown): Problem {
+  if (error instanceof AppError) {
+    return {
+      status: error.statusCode,
+      code: error.code,
+      detail: error.message,
+      details: error.details ?? null,
+    };
+  }
+
+  const httpError = error instanceof Error ? (error as HttpError) : undefined;
+
+  if (httpError?.type === "entity.parse.failed") {
+    return {
+      status: 400,
+      code: "INVALID_JSON",
+      detail: "Request body contains invalid JSON",
+      details: null,
+    };
+  }
+
+  if ((httpError?.statusCode ?? httpError?.status) === 413) {
+    return {
+      status: 413,
+      code: "PAYLOAD_TOO_LARGE",
+      detail: "Request body exceeds the size limit",
+      details: null,
+    };
+  }
+
+  return {
+    status: 500,
+    code: "INTERNAL_SERVER_ERROR",
+    // Never expose internals in production.
+    detail:
+      env.NODE_ENV === "production"
+        ? "An unexpected error occurred"
+        : httpError?.message || "An unexpected error occurred",
+    details: null,
+  };
 }
 
 export function notFound(request: Request, _response: Response, next: NextFunction): void {
@@ -15,67 +65,35 @@ export function notFound(request: Request, _response: Response, next: NextFuncti
 
 export function errorHandler(
   error: unknown,
-  _request: Request,
+  request: Request,
   response: Response,
-  _next: NextFunction,
+  next: NextFunction,
 ): void {
-  void _next;
-
-  if (error instanceof AppError) {
-    response.status(error.statusCode).json({
-      error: {
-        code: error.code,
-        message: error.message,
-        details: error.details ?? null,
-      },
-    });
+  // Headers already sent: let Express close the connection.
+  if (response.headersSent) {
+    next(error);
     return;
   }
 
-  const httpError = error as HttpError;
-  const statusCode =
-    httpError.statusCode ??
-    httpError.status ??
-    (httpError.type === "entity.parse.failed" ? 400 : 500);
+  const problem = toProblem(error);
 
-  if (httpError.type === "entity.parse.failed") {
-    response.status(400).json({
-      error: {
-        code: "INVALID_JSON",
-        message: "Request body contains invalid JSON",
-        details: null,
-      },
-    });
-    return;
+  // Server-side failures are logged with the full error; clients never see the stack.
+  if (problem.status >= 500) {
+    request.log.error({ err: error, code: problem.code }, "Request failed");
   }
 
-  if (statusCode === 413) {
-    response.status(413).json({
-      error: {
-        code: "PAYLOAD_TOO_LARGE",
-        message: "Request body exceeds the size limit",
-        details: null,
-      },
-    });
-    return;
-  }
+  const requestId = response.getHeader("X-Request-Id");
 
-  if (env.NODE_ENV === "production") {
-    response.status(500).json({
-      error: {
-        code: "INTERNAL_SERVER_ERROR",
-        message: "An unexpected error occurred",
-        details: null,
-      },
+  response
+    .status(problem.status)
+    .type("application/problem+json")
+    .json({
+      type: "about:blank",
+      title: STATUS_CODES[problem.status] ?? "Error",
+      status: problem.status,
+      detail: problem.detail,
+      code: problem.code,
+      ...(typeof requestId === "string" ? { requestId } : {}),
+      details: problem.details,
     });
-    return;
-  }
-
-  response.status(500).json({
-    error: {
-      code: "INTERNAL_SERVER_ERROR",
-      message: httpError.message || "An unexpected error occurred",
-      details: null,
-    },
-  });
 }

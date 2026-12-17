@@ -97,7 +97,7 @@ export default function VerifyEmailPage() {
 
   if (status === "checking" || status === "verifying") {
     return (
-      <Card>
+      <Card role="status">
         <CardHeader className="text-center">
           <div className="mx-auto mb-2 flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -113,7 +113,7 @@ export default function VerifyEmailPage() {
 
   if (status === "verified") {
     return (
-      <Card>
+      <Card role="status">
         <CardHeader className="text-center">
           <div className="mx-auto mb-2 flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
             <CheckCircle2 className="h-5 w-5" />
