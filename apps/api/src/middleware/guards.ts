@@ -28,7 +28,7 @@ export function createGuards(
   overrides: Partial<Guards> = {},
 ): Guards {
   return {
-    authenticate: overrides.authenticate ?? createAuthenticate(jwtSecret),
+    authenticate: overrides.authenticate ?? createAuthenticate(jwtSecret, services.authRepository),
     createAuthRateLimit:
       overrides.createAuthRateLimit ??
       createAuthRateLimit ??

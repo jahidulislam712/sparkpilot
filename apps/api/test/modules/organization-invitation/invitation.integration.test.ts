@@ -103,7 +103,7 @@ async function waitForInvitationToken(email: string): Promise<string> {
 }
 
 async function bearerToken(userId: string): Promise<string> {
-  return (await createAccessToken(userId, { secret, ttlMinutes: 15 })).token;
+  return (await createAccessToken(userId, `session-${userId}`, { secret, ttlMinutes: 15 })).token;
 }
 
 afterEach(removeCreatedRecords);
@@ -125,6 +125,12 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
     for (const user of [owner.user, invitee.user, revokedInvitee.user]) {
       await db.orm.public.User.whereUnique({ id: user.id }).update({
         emailVerifiedAt: new Date(),
+      });
+      await authRepository.createLoginSession({
+        userId: user.id,
+        familyId: `session-${user.id}`,
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       });
     }
 
@@ -153,6 +159,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       database: db,
       services: {
         auth: createAuthServiceStub(),
+        authRepository,
         organization: organizationService,
         invitation: invitationService,
         organizationAccessRepository: createOrganizationAccessRepository(db),

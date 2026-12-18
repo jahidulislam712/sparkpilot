@@ -7,6 +7,7 @@ import {
   createAuditRepository,
   createPlatformAdminRepository,
   type DatabaseClient,
+  type AuthSessionRepository,
   type OrganizationAccessRepository,
   type PlatformAdminRepository,
 } from "@sparkpilot/db";
@@ -30,6 +31,7 @@ import { createAuditService, type AuditService } from "./modules/audit/audit.ser
 
 export interface Services {
   auth: AuthService;
+  authRepository: AuthSessionRepository;
   organizationAccessRepository: OrganizationAccessRepository;
   organization: OrganizationService;
   invitation: InvitationService;
@@ -98,6 +100,7 @@ export function createServices(
 
   return {
     auth,
+    authRepository: overrides.authRepository ?? authRepository,
     organization,
     invitation,
     membership,

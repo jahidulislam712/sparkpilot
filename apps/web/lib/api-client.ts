@@ -41,7 +41,11 @@ interface RefreshResult {
   expiresIn: number;
 }
 
-const refreshableAuthErrors = new Set(["ACCESS_TOKEN_REQUIRED", "INVALID_ACCESS_TOKEN"]);
+const refreshableAuthErrors = new Set([
+  "ACCESS_TOKEN_REQUIRED",
+  "INVALID_ACCESS_TOKEN",
+  "SESSION_REVOKED",
+]);
 
 let accessToken: string | undefined;
 let refreshPromise: Promise<RefreshResult> | undefined;

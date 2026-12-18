@@ -103,6 +103,30 @@ describe("apiFetch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("refreshes revoked sessions before retrying protected requests", async () => {
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith("/auth/refresh")) {
+        return jsonResponse({
+          accessToken: "fresh-token",
+          tokenType: "Bearer",
+          expiresIn: 900,
+        });
+      }
+
+      const authorization = new Headers(init?.headers).get("authorization");
+      if (authorization !== "Bearer fresh-token") {
+        return authError("SESSION_REVOKED");
+      }
+      return jsonResponse({ ok: true });
+    });
+
+    setApiAccessToken("revoked-token");
+
+    await expect(apiFetch("/protected")).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(getApiAccessToken()).toBe("fresh-token");
+  });
+
   it("does not refresh 401 responses without an access-token error code", async () => {
     fetchMock.mockResolvedValue(authError("INVALID_CREDENTIALS"));
 

@@ -1,4 +1,8 @@
-import { createDatabaseClient, type OrganizationAccessRepository } from "@sparkpilot/db";
+import {
+  createDatabaseClient,
+  type AuthSessionRepository,
+  type OrganizationAccessRepository,
+} from "@sparkpilot/db";
 import { MemberRole, type OrganizationResource } from "@sparkpilot/shared";
 import request from "supertest";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -53,6 +57,12 @@ function createApplication(role = MemberRole.OWNER) {
       userId === "user-1" && organizationId === organization.id ? { organization, role } : null,
     ),
   } satisfies OrganizationAccessRepository;
+  const authSessionRepository = {
+    findActiveSessionByFamilyId: vi.fn(async (familyId: string) => {
+      const userId = familyId.replace(/^session-/, "");
+      return familyId.startsWith("session-") ? { userId, disabledAt: null } : null;
+    }),
+  } satisfies AuthSessionRepository;
   const invitation = {
     id: "invitation-1",
     email: "agent@example.test",
@@ -118,6 +128,7 @@ function createApplication(role = MemberRole.OWNER) {
       membership: membershipService,
       audit: auditService,
       organizationAccessRepository,
+      authRepository: authSessionRepository,
     },
   });
 
@@ -132,7 +143,7 @@ function createApplication(role = MemberRole.OWNER) {
 }
 
 async function bearerToken(userId = "user-1"): Promise<string> {
-  return (await createAccessToken(userId, { secret, ttlMinutes: 15 })).token;
+  return (await createAccessToken(userId, `session-${userId}`, { secret, ttlMinutes: 15 })).token;
 }
 
 afterAll(() => database.close());

@@ -72,6 +72,13 @@ Errors use RFC 9457 `application/problem+json` responses with SparkPilot extensi
 Clients must not expect the legacy `{ "error": { "message": ... } }` envelope.
 Unexpected server errors expose a generic `detail` in production and never include stack traces.
 
+## Access-token sessions
+
+Access tokens carry the refresh-session family ID in `sid`. Logout, logout-all, password changes, and password resets revoke affected families immediately.
+`401 SESSION_REVOKED` means the session is missing, revoked, expired, disabled, or owned by another user.
+Tokens without `sid`, invalid tokens, and expired tokens return `401 INVALID_ACCESS_TOKEN`.
+Keep production `ACCESS_TOKEN_TTL_MINUTES` near 15 minutes; do not extend it to replace refresh-token rotation.
+
 ## Registration
 
 `POST /auth/register` accepts:

@@ -8,10 +8,11 @@ import {
   ExpiredEmailVerificationTokenError,
   UsedEmailVerificationTokenError,
   type AuthRepository,
+  type AuthSessionRepository,
   type RegisterAccountInput,
 } from "@sparkpilot/db";
 import { createApp } from "../../../src/app";
-import { createAccessToken } from "../../../src/modules/auth/access-token";
+import { createAccessToken, verifyAccessToken } from "../../../src/modules/auth/access-token";
 import { createAuthService, type AuthService } from "../../../src/modules/auth/auth.service";
 
 const database = createDatabaseClient(
@@ -34,6 +35,19 @@ const accessTokenConfig = {
 };
 const refreshTokenDays = 30;
 const webAppUrl = "https://app.example.test";
+
+function createTestSessionRepository(
+  session: { userId: string; disabledAt: Date | null } | null = {
+    userId: "user-1",
+    disabledAt: null,
+  },
+): AuthSessionRepository {
+  return {
+    findActiveSessionByFamilyId: vi.fn(async (familyId: string) =>
+      familyId === "session-1" ? session : null,
+    ),
+  };
+}
 
 function createTestAuthService(overrides: Partial<AuthService> = {}): AuthService {
   return {
@@ -508,7 +522,9 @@ describe("POST /api/v1/auth/refresh", () => {
       updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
-      rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
+      rotateRefreshToken: vi
+        .fn()
+        .mockResolvedValue({ status: "rotated", userId: "user-1", familyId: "family-1" }),
       consumeEmailVerificationToken: vi.fn(),
       replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
@@ -537,6 +553,9 @@ describe("POST /api/v1/auth/refresh", () => {
     expect(response.body.accessToken).toEqual(expect.any(String));
     expect(response.body).not.toHaveProperty("refreshToken");
     expect(response.headers["set-cookie"]?.[0]).toContain("HttpOnly");
+    await expect(
+      verifyAccessToken(response.body.accessToken, accessTokenConfig.secret),
+    ).resolves.toMatchObject({ userId: "user-1", sid: "family-1" });
     expect(authRepository.rotateRefreshToken).toHaveBeenCalledWith(
       expect.objectContaining({
         tokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -775,7 +794,7 @@ describe("POST /api/v1/auth/reset-password", () => {
       const authService = createTestAuthService();
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
 
       const missing = await request(app).get("/api/v1/auth/me");
@@ -790,6 +809,67 @@ describe("POST /api/v1/auth/reset-password", () => {
       expect(authService.getProfile).not.toHaveBeenCalled();
     });
 
+    it("rejects revoked or disabled sessions before reaching the profile service", async () => {
+      const sessionCases = [
+        null,
+        { userId: "user-2", disabledAt: null },
+        { userId: "user-1", disabledAt: new Date() },
+      ];
+
+      for (const session of sessionCases) {
+        const authService = createTestAuthService();
+        const authRepository = createTestSessionRepository(session);
+        const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
+          database,
+          services: { auth: authService, authRepository },
+        });
+        const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
+
+        const response = await request(app)
+          .get("/api/v1/auth/me")
+          .set("Authorization", `Bearer ${token}`);
+
+        expect(response.status).toBe(401);
+        expect(response.body.code).toBe("SESSION_REVOKED");
+        expect(authRepository.findActiveSessionByFamilyId).toHaveBeenCalledOnce();
+        expect(authService.getProfile).not.toHaveBeenCalled();
+      }
+    });
+
+    it("rejects an unexpired access token immediately after its session is revoked", async () => {
+      let active = true;
+      const authService = createTestAuthService({
+        getProfile: vi.fn().mockResolvedValue({
+          id: "user-1",
+          email: "ada@example.com",
+          name: "Ada",
+        }),
+      });
+      const authRepository: AuthSessionRepository = {
+        findActiveSessionByFamilyId: vi.fn(async () =>
+          active ? { userId: "user-1", disabledAt: null } : null,
+        ),
+      };
+      const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
+        database,
+        services: { auth: authService, authRepository },
+      });
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
+
+      const beforeRevocation = await request(app)
+        .get("/api/v1/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+      active = false;
+      const afterRevocation = await request(app)
+        .get("/api/v1/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(beforeRevocation.status).toBe(200);
+      expect(afterRevocation.status).toBe(401);
+      expect(afterRevocation.body.code).toBe("SESSION_REVOKED");
+      expect(authRepository.findActiveSessionByFamilyId).toHaveBeenCalledTimes(2);
+    });
+
     it("returns the authenticated user's profile", async () => {
       const profile = { id: "user-1", email: "ada@example.com", name: "Ada" };
       const authService = createTestAuthService({
@@ -797,9 +877,9 @@ describe("POST /api/v1/auth/reset-password", () => {
       });
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
-      const token = (await createAccessToken("user-1", accessTokenConfig)).token;
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
 
       const response = await request(app)
         .get("/api/v1/auth/me")
@@ -817,9 +897,9 @@ describe("POST /api/v1/auth/reset-password", () => {
       });
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
-      const token = (await createAccessToken("user-1", accessTokenConfig)).token;
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
 
       const response = await request(app)
         .patch("/api/v1/auth/me")
@@ -843,9 +923,9 @@ describe("POST /api/v1/auth/reset-password", () => {
       });
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
-      const token = (await createAccessToken("user-1", accessTokenConfig)).token;
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
 
       const response = await request(app)
         .post("/api/v1/auth/change-password")

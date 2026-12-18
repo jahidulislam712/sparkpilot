@@ -213,6 +213,11 @@
 - Split strict auth limits into independent register, login, email, token, and password buckets; exempted logout routes.
 - Exempted health checks from global limits and added validated `TRUST_PROXY_HOPS` configuration.
 
+## Access-token session revocation
+
+- Bound access tokens to refresh-token families and reject revoked, expired, mismatched, or disabled sessions in one repository lookup.
+- Kept refreshes in the same family and documented `SESSION_REVOKED` plus the production access-token lifetime.
+
 ## P7-04: Route protection and session
 
 - Added a JS-set `sparkpilot_session` marker cookie (Path=/, SameSite=Lax); `proxy.ts` and the dashboard layout redirect to `/login?next=` when it is missing. The refresh cookie keeps Path=/api/v1/auth and is never read by Next.

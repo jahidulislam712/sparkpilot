@@ -135,12 +135,13 @@ export function createAuthService({
   webAppUrl,
 }: AuthServiceDeps): AuthService {
   const createSessionForUser = async (user: AuthUser): Promise<AuthLoginResult> => {
-    const { token, expiresIn } = await createAccessToken(user.id, accessToken);
+    const familyId = randomUUID();
+    const { token, expiresIn } = await createAccessToken(user.id, familyId, accessToken);
     const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
     if (
       !(await authRepository.createLoginSession({
         userId: user.id,
-        familyId: randomUUID(),
+        familyId,
         tokenHash: refreshToken.tokenHash,
         expiresAt: refreshToken.expiresAt,
       }))
@@ -237,7 +238,11 @@ export function createAuthService({
         throw new AppError(401, "INVALID_REFRESH_TOKEN", "Refresh token is invalid or expired");
       }
 
-      const { token, expiresIn } = await createAccessToken(rotation.userId, accessToken);
+      const { token, expiresIn } = await createAccessToken(
+        rotation.userId,
+        rotation.familyId,
+        accessToken,
+      );
       return {
         accessToken: token,
         tokenType: "Bearer",

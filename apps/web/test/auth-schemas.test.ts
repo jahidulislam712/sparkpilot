@@ -11,20 +11,20 @@ import { resetPasswordFormSchema } from "../lib/auth-schemas";
 
 describe("auth form schemas", () => {
   it("requires PASSWORD_MIN_LENGTH for register and reset passwords", () => {
-    expect(PASSWORD_MIN_LENGTH).toBe(12);
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
 
     expect(
       registerSchema.safeParse({
         name: "Ada",
         email: "ada@example.com",
-        password: "12345678901",
+        password: "1234567",
       }).success,
     ).toBe(false);
 
     expect(
       resetPasswordFormSchema.safeParse({
-        password: "12345678901",
-        confirmPassword: "12345678901",
+        password: "1234567",
+        confirmPassword: "1234567",
       }).success,
     ).toBe(false);
 

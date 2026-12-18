@@ -1,6 +1,13 @@
-Read AGENTS.md first. One chunk, apps/api only:
-1. Replace the single `authRateLimit` with a `createAuthRateLimit()` factory passed through createGuards to createAuthRouter; create separate limiter instances: register, login, email (forgot-password + resend-verification), token (reset-password + verify-email), password (change-password). Remove the strict limiter from logout and logout-all. Add the password limiter to change-password.
-2. Register /health/live and /health/ready before the global rate limiter in app.ts.
-3. Add `app.set("trust proxy", <hops>)` driven by a Zod-validated env variable TRUST_PROXY_HOPS (default 0 locally, documented in .env.example); do not hard-code it.
-Tests: the 6th login is 429 but a register from the same IP still works; 20 calls to /me and /refresh never return 429; the 6th change-password is 429; /health/live is never limited; request.ip follows X-Forwarded-For only when TRUST_PROXY_HOPS is set.
-Update docs/api.md (rate limits per route) and docs/devlog.md. No commit; run pnpm check and report files changed, ✅/❌, and a Conventional Commit message.
+Read AGENTS.md first. One chunk, apps/api + packages/db: bind access tokens to their session so logout revokes them immediately.
+
+Verify first: how createAccessToken, the authenticate guard, the refresh-token/session tables (familyId, revokedAt) and the revoking code paths (logout, logout-all, change-password, reset-password, disabling a user) work today.
+
+1. createAccessToken: add a `sid` claim (the session's familyId). Login, accept-with-signup (if it exists) and refresh must pass the right familyId, so a refresh keeps the same sid.
+2. authenticate guard: after signature and expiry checks, require `sid`; look up the active session by familyId through an authRepository method (indexed lookup, one query) and also check the user is not disabled. Throw 401 `SESSION_REVOKED` when the session is missing, revoked, expired, or belongs to a different user; set request.auth.userId only after this passes. Tokens without `sid` are rejected with 401 `INVALID_ACCESS_TOKEN`.
+3. Confirm logout, logout-all, change-password, reset-password and disabling a user already revoke the affected sessions; fix any path that does not.
+4. apps/web: add `SESSION_REVOKED` to `refreshableAuthErrors` in api-client.ts. Update its tests.
+5. Docs: docs/api.md (new error code), docs/devlog.md, and a note that production ACCESS_TOKEN_TTL_MINUTES should be about 15 (do not change the local .env value).
+
+Tests: copy an access token, logout, reuse it -> 401 SESSION_REVOKED; same after logout-all, password change, password reset, and disabling the user; a fresh login works while the old token still fails; refresh keeps the same sid; an expired token still returns the expired-token code; the guard makes exactly one session query per request.
+
+Do not commit. Run pnpm check and report files changed, ✅/❌, assumptions, and a Conventional Commit message.

@@ -385,6 +385,7 @@ describe("auth service", () => {
       email: "ada@example.com",
       password: "correct password",
     });
+    const familyId = vi.mocked(authRepository.createLoginSession).mock.calls[0]?.[0].familyId;
 
     expect(result).toMatchObject({
       user: { id: "user-1", email: "ada@example.com" },
@@ -392,8 +393,10 @@ describe("auth service", () => {
       expiresIn: 900,
       refreshTokenMaxAge: refreshTokenDays * 24 * 60 * 60 * 1000,
     });
+    expect(familyId).toEqual(expect.any(String));
     expect(await verifyAccessToken(result.accessToken, accessTokenConfig.secret)).toEqual({
       userId: "user-1",
+      sid: familyId,
     });
     expect(authRepository.createLoginSession).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -417,7 +420,9 @@ describe("auth service", () => {
       updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
-      rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
+      rotateRefreshToken: vi
+        .fn()
+        .mockResolvedValue({ status: "rotated", userId: "user-1", familyId: "family-1" }),
       consumeEmailVerificationToken: vi.fn(),
       replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
@@ -446,6 +451,10 @@ describe("auth service", () => {
     expect(result.refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(result.refreshToken).not.toBe(presentedToken);
     expect(result.expiresIn).toBe(900);
+    expect(await verifyAccessToken(result.accessToken, accessTokenConfig.secret)).toEqual({
+      userId: "user-1",
+      sid: "family-1",
+    });
   });
 
   it("rejects reused refresh tokens with 401", async () => {
