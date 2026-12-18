@@ -98,6 +98,7 @@ export function createApp(
   // ---------------------------------------------------------------------------
 
   app.disable("x-powered-by");
+  app.set("trust proxy", config.TRUST_PROXY_HOPS);
 
   app.use(createRequestIdMiddleware());
 
@@ -128,45 +129,6 @@ export function createApp(
     } satisfies CorsOptions),
   );
 
-  // Apply global and authentication-specific rate limits.
-  app.use(createRateLimitMiddleware(config.RATE_LIMIT_POINTS, config.RATE_LIMIT_DURATION_SECONDS));
-
-  app.use(
-    "/api/v1/auth",
-    createRateLimitMiddleware(
-      config.AUTH_RATE_LIMIT_POINTS,
-      config.AUTH_RATE_LIMIT_DURATION_SECONDS,
-    ),
-  );
-
-  // Parse incoming request bodies and cookies.
-  app.use(express.json({ limit: "1mb" }));
-  app.use(cookieParser(config.JWT_SECRET));
-
-  // ---------------------------------------------------------------------------
-  // Register API modules
-  // ---------------------------------------------------------------------------
-  // Create application services once.
-  const services = createServices(database, config, dependencies.services);
-  const guards = createGuards(
-    {
-      jwtSecret: config.JWT_SECRET,
-      services,
-      authRateLimit: createRateLimitMiddleware(
-        config.AUTH_RATE_LIMIT_POINTS,
-        config.AUTH_RATE_LIMIT_DURATION_SECONDS,
-      ),
-    },
-    dependencies.guards,
-  );
-
-  // Register API modules.
-  app.use("/api/v1", createApiRouter(services, guards));
-
-  // ---------------------------------------------------------------------------
-  // Health checks
-  // ---------------------------------------------------------------------------
-
   app.get("/health/live", (_request, response) => {
     response.status(200).json({ status: "ok" });
   });
@@ -183,6 +145,45 @@ export function createApp(
       next(new AppError(503, "DATABASE_UNAVAILABLE", "Database is unavailable"));
     }
   });
+
+  // Create rate-limit factory once.
+  const globalRateLimit = createRateLimitMiddleware(
+    config.RATE_LIMIT_POINTS,
+    config.RATE_LIMIT_DURATION_SECONDS,
+  );
+
+  const createAuthRateLimit = () =>
+    createRateLimitMiddleware(
+      config.AUTH_RATE_LIMIT_POINTS,
+      config.AUTH_RATE_LIMIT_DURATION_SECONDS,
+    );
+  const invitationRateLimit = createAuthRateLimit();
+
+  // Apply global rate limiting.
+  app.use(globalRateLimit);
+
+  // Parse incoming request bodies and cookies.
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser(config.JWT_SECRET));
+
+  // ---------------------------------------------------------------------------
+  // Register API modules
+  // ---------------------------------------------------------------------------
+  // Create application services once.
+  const services = createServices(database, config, dependencies.services);
+
+  const guards = createGuards(
+    {
+      jwtSecret: config.JWT_SECRET,
+      services,
+      createAuthRateLimit,
+      invitationRateLimit,
+    },
+    dependencies.guards,
+  );
+
+  // Register API modules.
+  app.use("/api/v1", createApiRouter(services, guards));
 
   // ---------------------------------------------------------------------------
   // Custom application configuration

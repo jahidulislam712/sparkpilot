@@ -1,5 +1,23 @@
 # API pagination and filtering
 
+## Rate limits and proxy configuration
+
+The global per-IP limit uses `RATE_LIMIT_POINTS` requests per `RATE_LIMIT_DURATION_SECONDS`; health checks are exempt.
+Each auth bucket allows `AUTH_RATE_LIMIT_POINTS` requests per `AUTH_RATE_LIMIT_DURATION_SECONDS`.
+
+| Routes                                                                                                                                  | Strict per-IP bucket                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `POST /api/v1/auth/register`                                                                                                            | Registration                                         |
+| `POST /api/v1/auth/login`                                                                                                               | Login                                                |
+| `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/resend-verification`                                                            | Email actions, shared                                |
+| `POST /api/v1/auth/reset-password`, `POST /api/v1/auth/verify-email`                                                                    | Token actions, shared                                |
+| `POST /api/v1/auth/change-password`                                                                                                     | Password change                                      |
+| `GET /api/v1/auth/me`, `PATCH /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` | Global limit only                                    |
+| `POST /api/v1/orgs/invitations/preview`, `POST /api/v1/orgs/invitations/accept-with-signup`                                             | Separate invitation bucket, same auth limit settings |
+
+Set `TRUST_PROXY_HOPS` to the exact number of trusted reverse-proxy hops; default is `0`.
+Leave it at `0` unless requests pass through a trusted proxy, or clients could spoof forwarded IP headers.
+
 List endpoints use `paginationSchema` and `paginate` from `@sparkpilot/shared`.
 No list endpoints exist yet; apply this contract when adding one.
 

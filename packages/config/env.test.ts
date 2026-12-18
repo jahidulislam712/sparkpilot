@@ -12,11 +12,28 @@ afterAll(() => {
 });
 
 describe("parseEnv", () => {
+  it("defaults trust proxy hops to zero and rejects negative values", () => {
+    expect(
+      parseEnv({
+        NODE_ENV: "test",
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+      }).TRUST_PROXY_HOPS,
+    ).toBe(0);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        TRUST_PROXY_HOPS: "-1",
+      }),
+    ).toThrow("Invalid environment configuration");
+  });
+
   it("accepts valid environment values", () => {
     const env = parseEnv({
       NODE_ENV: "test",
       DATABASE_URL: "postgresql://test:test@localhost:5432/test",
       API_PORT: "4000",
+      TRUST_PROXY_HOPS: "2",
       LOG_LEVEL: "debug",
       POSTGRES_PORT: "15432",
       SMTP_PORT: "1025",
@@ -30,6 +47,7 @@ describe("parseEnv", () => {
 
     expect(env.NODE_ENV).toBe("test");
     expect(env.API_PORT).toBe(4000);
+    expect(env.TRUST_PROXY_HOPS).toBe(2);
     expect(env.LOG_LEVEL).toBe("debug");
     expect(env.POSTGRES_PORT).toBe(15432);
     expect(env.SMTP_PORT).toBe(1025);

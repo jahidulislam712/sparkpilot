@@ -202,3 +202,13 @@
 
 - API errors and rate-limit failures now use `application/problem+json`; API tests assert top-level problem fields.
 - Documented the problem response fields and updated the web client tests to use `detail` instead of legacy `message`.
+
+## Auth rate-limit placement
+
+- Applied auth limits inside their routes to avoid duplicate request counts.
+- Kept organization invitation endpoints on a dedicated limiter.
+
+## Auth rate limits and proxy trust
+
+- Split strict auth limits into independent register, login, email, token, and password buckets; exempted logout routes.
+- Exempted health checks from global limits and added validated `TRUST_PROXY_HOPS` configuration.

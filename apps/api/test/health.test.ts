@@ -12,6 +12,26 @@ const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
 );
 
+function createAuthServiceStub(overrides: Partial<AuthService> = {}): AuthService {
+  return {
+    register: vi.fn(),
+    login: vi.fn(),
+    getProfile: vi.fn(),
+    updateProfile: vi.fn(),
+    changePassword: vi.fn(),
+    refresh: vi.fn(),
+    logout: vi.fn(),
+    logoutAll: vi.fn(),
+    forgotPassword: vi.fn(),
+    resetPassword: vi.fn(),
+    verifyEmail: vi.fn(),
+    resendVerification: vi.fn().mockResolvedValue({
+      message: "If the account needs verification, an email has been sent.",
+    }),
+    ...overrides,
+  };
+}
+
 afterAll(() => database.close());
 
 describe("GET /health/live", () => {
@@ -74,6 +94,42 @@ describe("GET /health/live", () => {
       .set("X-Request-Id", "known-request-id");
 
     expect(response.headers["x-request-id"]).toBe("known-request-id");
+  });
+
+  it("uses forwarded client IP only when configured to trust a proxy hop", async () => {
+    const createIpApp = (trustProxyHops: number) =>
+      createApp({ TRUST_PROXY_HOPS: trustProxyHops }, (configuredApp) => {
+        configuredApp.get("/test/client-ip", (request, response) => {
+          response.status(200).json({ ip: request.ip });
+        });
+      });
+
+    const untrustedResponse = await request(createIpApp(0))
+      .get("/test/client-ip")
+      .set("X-Forwarded-For", "203.0.113.42")
+      .expect(200);
+    const trustedResponse = await request(createIpApp(1))
+      .get("/test/client-ip")
+      .set("X-Forwarded-For", "203.0.113.42")
+      .expect(200);
+
+    expect(untrustedResponse.body.ip).not.toBe("203.0.113.42");
+    expect(trustedResponse.body.ip).toBe("203.0.113.42");
+  });
+
+  it("does not apply global rate limits to health checks", async () => {
+    const databaseCheck = vi.fn(async () => undefined);
+    const app = createApp({ RATE_LIMIT_POINTS: 1, RATE_LIMIT_DURATION_SECONDS: 60 }, undefined, {
+      database,
+      databaseCheck,
+    });
+
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await request(app).get("/health/live").expect(200);
+      await request(app).get("/health/ready").expect(200);
+    }
+
+    expect(databaseCheck).toHaveBeenCalledTimes(20);
   });
 
   it("allows configured CORS origins", async () => {
@@ -161,15 +217,22 @@ describe("P3-02 errors and validation", () => {
 
   describe("P3-04 rate limiting", () => {
     it("limits requests globally using configured limits", async () => {
-      const app = createApp({
-        RATE_LIMIT_POINTS: 2,
-        RATE_LIMIT_DURATION_SECONDS: 60,
-      });
+      const app = createApp(
+        {
+          RATE_LIMIT_POINTS: 2,
+          RATE_LIMIT_DURATION_SECONDS: 60,
+        },
+        (configuredApp) => {
+          configuredApp.get("/test/global-limit", (_request, response) => {
+            response.status(200).json({ status: "ok" });
+          });
+        },
+      );
 
-      await request(app).get("/health/live").expect(200);
-      await request(app).get("/health/live").expect(200);
+      await request(app).get("/test/global-limit").expect(200);
+      await request(app).get("/test/global-limit").expect(200);
 
-      const response = await request(app).get("/health/live");
+      const response = await request(app).get("/test/global-limit");
 
       expect(response.status).toBe(429);
       expect(response.body.code).toBe("RATE_LIMIT_EXCEEDED");
@@ -177,29 +240,25 @@ describe("P3-02 errors and validation", () => {
       expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
     });
 
-    it("returns 429 on the 11th auth attempt within one minute", async () => {
-      const authService = {
-        register: vi.fn(),
+    it("limits login independently from registration", async () => {
+      const authService = createAuthServiceStub({
+        register: vi.fn().mockResolvedValue({
+          user: { id: "user-1", email: "ada@example.com", name: "Ada" },
+        }),
         login: vi.fn(async () => {
           throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
         }),
-        refresh: vi.fn(),
-        logout: vi.fn(),
-        logoutAll: vi.fn(),
-        verifyEmail: vi.fn(),
-        forgotPassword: vi.fn(),
-        resetPassword: vi.fn(),
-      } satisfies AuthService;
+      });
       const app = createApp(
         {
-          AUTH_RATE_LIMIT_POINTS: 10,
+          AUTH_RATE_LIMIT_POINTS: 5,
           AUTH_RATE_LIMIT_DURATION_SECONDS: 60,
         },
         undefined,
         { services: { auth: authService } },
       );
 
-      for (let attempt = 0; attempt < 10; attempt += 1) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
         await request(app)
           .post("/api/v1/auth/login")
           .send({ email: "ada@example.com", password: "correct horse battery" })
@@ -214,6 +273,97 @@ describe("P3-02 errors and validation", () => {
       expect(response.body.code).toBe("RATE_LIMIT_EXCEEDED");
       expect(response.headers["retry-after"]).toBeDefined();
       expect(response.headers["content-type"]).toMatch(/^application\/problem\+json/);
+
+      await request(app)
+        .post("/api/v1/auth/register")
+        .send({
+          email: "ada@example.com",
+          name: "Ada",
+          password: "correct horse battery",
+        })
+        .expect(201);
+    });
+
+    it("does not apply strict auth limits to profile, refresh, or logout requests", async () => {
+      const app = createApp({
+        AUTH_RATE_LIMIT_POINTS: 5,
+        AUTH_RATE_LIMIT_DURATION_SECONDS: 60,
+      });
+
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await request(app).get("/api/v1/auth/me").expect(401);
+        await request(app).post("/api/v1/auth/refresh").expect(401);
+      }
+
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        await request(app).post("/api/v1/auth/logout").expect(204);
+        await request(app).post("/api/v1/auth/logout-all").expect(204);
+      }
+    });
+
+    it("limits password changes independently", async () => {
+      const authService = createAuthServiceStub({
+        changePassword: vi.fn().mockResolvedValue(undefined),
+      });
+      const app = createApp(
+        {
+          AUTH_RATE_LIMIT_POINTS: 5,
+          AUTH_RATE_LIMIT_DURATION_SECONDS: 60,
+          JWT_SECRET: "test-secret-with-at-least-32-characters",
+        },
+        undefined,
+        {
+          services: { auth: authService },
+          guards: {
+            authenticate: (request, _response, next) => {
+              request.auth = { userId: "user-1" };
+              next();
+            },
+          },
+        },
+      );
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await request(app)
+          .post("/api/v1/auth/change-password")
+          .send({ currentPassword: "old-password", newPassword: "new-password" })
+          .expect(204);
+      }
+
+      const response = await request(app)
+        .post("/api/v1/auth/change-password")
+        .send({ currentPassword: "old-password", newPassword: "new-password" });
+
+      expect(response.status).toBe(429);
+      expect(response.body.code).toBe("RATE_LIMIT_EXCEEDED");
+    });
+
+    it("counts each auth request once toward the auth limit", async () => {
+      const app = createApp(
+        {
+          AUTH_RATE_LIMIT_POINTS: 2,
+          AUTH_RATE_LIMIT_DURATION_SECONDS: 60,
+        },
+        undefined,
+        {
+          services: {
+            auth: createAuthServiceStub({
+              resendVerification: vi.fn().mockResolvedValue({
+                message: "If the account needs verification, an email has been sent.",
+              }),
+            }),
+          },
+        },
+      );
+
+      const payload = { email: "ada@example.com" };
+      await request(app).post("/api/v1/auth/resend-verification").send(payload).expect(202);
+      await request(app).post("/api/v1/auth/resend-verification").send(payload).expect(202);
+
+      const response = await request(app).post("/api/v1/auth/resend-verification").send(payload);
+
+      expect(response.status).toBe(429);
+      expect(response.body.code).toBe("RATE_LIMIT_EXCEEDED");
     });
   });
 

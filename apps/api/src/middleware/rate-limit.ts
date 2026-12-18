@@ -2,6 +2,8 @@ import { RateLimiterMemory, RateLimiterRes } from "rate-limiter-flexible";
 import type { RequestHandler } from "express";
 import { AppError } from "../errors/AppError.js";
 
+export type AuthRateLimitFactory = () => RequestHandler;
+
 export function createRateLimitMiddleware(points: number, duration: number): RequestHandler {
   const limiter = new RateLimiterMemory({ points, duration });
 

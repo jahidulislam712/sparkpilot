@@ -5,29 +5,38 @@ import type { Services } from "../container.js";
 import { createAuthenticate } from "./authenticate.js";
 import { createLoadOrg } from "./load-org.js";
 import { createRequirePlatformAdmin } from "./require-platform-admin.js";
+import type { AuthRateLimitFactory } from "./rate-limit.js";
 
 export interface Guards {
   authenticate: RequestHandler;
   loadOrganization: RequestHandler;
   requirePermission: (permission: Permission) => RequestHandler;
   requirePlatformAdmin: RequestHandler;
-  authRateLimit: RequestHandler;
+  createAuthRateLimit: AuthRateLimitFactory;
+  invitationRateLimit: RequestHandler;
 }
 
 export interface GuardDependencies {
   jwtSecret: string | undefined;
   services: Services;
-  authRateLimit?: RequestHandler;
+  createAuthRateLimit?: AuthRateLimitFactory;
+  invitationRateLimit?: RequestHandler;
 }
 
 export function createGuards(
-  { jwtSecret, services, authRateLimit }: GuardDependencies,
+  { jwtSecret, services, createAuthRateLimit, invitationRateLimit }: GuardDependencies,
   overrides: Partial<Guards> = {},
 ): Guards {
   return {
     authenticate: overrides.authenticate ?? createAuthenticate(jwtSecret),
-    authRateLimit:
-      overrides.authRateLimit ?? authRateLimit ?? ((_request, _response, next) => next()),
+    createAuthRateLimit:
+      overrides.createAuthRateLimit ??
+      createAuthRateLimit ??
+      (() => (_request, _response, next) => next()),
+    invitationRateLimit:
+      overrides.invitationRateLimit ??
+      invitationRateLimit ??
+      ((_request, _response, next) => next()),
     loadOrganization:
       overrides.loadOrganization ?? createLoadOrg(services.organizationAccessRepository),
     requirePermission: overrides.requirePermission ?? requirePermission,

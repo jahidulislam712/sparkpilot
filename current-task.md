@@ -1,5 +1,6 @@
-Read AGENTS.md first. One chunk: three fixes in apps/web.
-1. verify-email page: replace tokenRef and the AbortController with a `startedRef` guard so the verify request is sent exactly once (React StrictMode runs effects twice in dev), no abort on cleanup; clear the whole URL with `history.replaceState(null, "", location.pathname)`. Add a Vitest test that renders the page inside React.StrictMode with a #token fragment and asserts one call and the "Email verified" state.
-2. api-client.ts: in refreshAccessToken, clear the session and notify only when the refresh fails with ApiError status 401 or 403; keep it for NETWORK_ERROR and 5xx. Add unit tests for both cases.
-3. getSafeRedirectPath: parse with `new URL(next, "http://localhost")`, accept only the same origin, return pathname + search + hash, otherwise the fallback; add tests for /dashboard?tab=1, //evil.com, /\evil.com, /%09/evil.com, https://evil.com, javascript:alert(1).
-Do not commit. Run pnpm check and report files changed, ✅/❌, and a Conventional Commit message.
+Read AGENTS.md first. One chunk, apps/api only:
+1. Replace the single `authRateLimit` with a `createAuthRateLimit()` factory passed through createGuards to createAuthRouter; create separate limiter instances: register, login, email (forgot-password + resend-verification), token (reset-password + verify-email), password (change-password). Remove the strict limiter from logout and logout-all. Add the password limiter to change-password.
+2. Register /health/live and /health/ready before the global rate limiter in app.ts.
+3. Add `app.set("trust proxy", <hops>)` driven by a Zod-validated env variable TRUST_PROXY_HOPS (default 0 locally, documented in .env.example); do not hard-code it.
+Tests: the 6th login is 429 but a register from the same IP still works; 20 calls to /me and /refresh never return 429; the 6th change-password is 429; /health/live is never limited; request.ip follows X-Forwarded-For only when TRUST_PROXY_HOPS is set.
+Update docs/api.md (rate limits per route) and docs/devlog.md. No commit; run pnpm check and report files changed, ✅/❌, and a Conventional Commit message.
