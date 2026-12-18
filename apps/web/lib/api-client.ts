@@ -1,5 +1,7 @@
 "use client";
 
+import { clearSessionMarker, setSessionMarker } from "./session-marker";
+
 export interface ApiProblem {
   status: number;
   code: string;
@@ -50,6 +52,7 @@ export function setApiAccessToken(token: string | undefined): void {
   accessToken = token;
   if (token !== undefined) {
     sessionExpirationNotified = false;
+    setSessionMarker();
   }
 }
 
@@ -60,6 +63,13 @@ export function getApiAccessToken(): string | undefined {
 export function clearApiSession(): void {
   accessToken = undefined;
   refreshPromise = undefined;
+  clearSessionMarker();
+}
+
+// Deliberate sign-out: ends the session without firing the session-expired redirect.
+export function endApiSession(): void {
+  clearApiSession();
+  sessionExpirationNotified = true;
 }
 
 export function registerSessionExpiredHandler(handler: () => void): () => void {

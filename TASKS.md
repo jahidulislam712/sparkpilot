@@ -254,7 +254,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** Playwright register→verify→login.
 
 ### P7-04 Route protection and session
-- [ ] Next middleware cookie check + server-side session in dashboard layout; `useSession`
+- [x] Next middleware cookie check + server-side session in dashboard layout; `useSession`
 
 ### P7-05 Organization context and `<Can>`
 - [ ] Org switcher, `useOrg`, `<Can permission>` using the shared matrix

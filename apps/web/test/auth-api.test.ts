@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearApiSession, getApiAccessToken } from "../lib/api-client";
+import { SESSION_MARKER_COOKIE } from "../lib/session-marker";
 import {
   confirmPasswordReset,
   loginAccount,
@@ -68,6 +69,7 @@ describe("auth API client helpers", () => {
 
     expect(session.accessToken).toBe("jwt-access-token");
     expect(getApiAccessToken()).toBe("jwt-access-token");
+    expect(document.cookie).toContain(SESSION_MARKER_COOKIE);
   });
 
   it("verifies email tokens without module-level dedupe", async () => {

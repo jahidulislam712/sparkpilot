@@ -80,6 +80,7 @@ const envSchema = z
       })
       .default("http://localhost:3000"),
     NEXT_PUBLIC_API_URL: optionalUrl,
+    API_ORIGIN: optionalUrl,
     NEXT_PUBLIC_WIDGET_URL: optionalUrl,
   })
   .superRefine((value, context) => {

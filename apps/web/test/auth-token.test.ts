@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { extractTokenFromLocation, getSafeRedirectPath } from "../lib/auth-token";
+import { buildLoginPath, extractTokenFromLocation, getSafeRedirectPath } from "../lib/auth-token";
+
+describe("buildLoginPath", () => {
+  it("encodes the destination path and query", () => {
+    expect(buildLoginPath("/dashboard")).toBe("/login?next=%2Fdashboard");
+    expect(buildLoginPath("/dashboard/bots?tab=1")).toBe(
+      "/login?next=%2Fdashboard%2Fbots%3Ftab%3D1",
+    );
+  });
+
+  it("produces a value the login page sanitizer accepts only for same-origin paths", () => {
+    expect(getSafeRedirectPath(buildLoginPath("/dashboard/bots?tab=1").split("?")[1] ?? "")).toBe(
+      "/dashboard/bots?tab=1",
+    );
+    expect(getSafeRedirectPath(buildLoginPath("//evil.com").split("?")[1] ?? "")).toBe(
+      "/dashboard",
+    );
+  });
+});
 
 describe("extractTokenFromLocation", () => {
   it("extracts a token from the URL hash", () => {

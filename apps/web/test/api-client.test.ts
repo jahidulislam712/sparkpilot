@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiFetch, clearApiSession, getApiAccessToken, setApiAccessToken } from "../lib/api-client";
+import {
+  apiFetch,
+  clearApiSession,
+  endApiSession,
+  getApiAccessToken,
+  setApiAccessToken,
+} from "../lib/api-client";
 import { bindSessionExpiration, createQueryClient } from "../lib/query-client";
+import { SESSION_MARKER_COOKIE, clearSessionMarker } from "../lib/session-marker";
 
 process.env.NEXT_PUBLIC_API_URL = "http://127.0.0.1:3100";
 
 const fetchMock = vi.fn<typeof fetch>();
+
+function hasMarker(): boolean {
+  return document.cookie.includes(SESSION_MARKER_COOKIE);
+}
 
 function jsonResponse(payload: unknown, status = 200, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(payload), {
@@ -64,6 +75,7 @@ describe("apiFetch", () => {
     });
 
     setApiAccessToken("expired-token");
+    clearSessionMarker();
 
     const [first, second] = await Promise.all([
       apiFetch<{ ok: boolean }>("/protected"),
@@ -75,6 +87,7 @@ describe("apiFetch", () => {
     expect(refreshRequests).toBe(1);
     expect(protectedRequests).toBe(4);
     expect(fetchMock.mock.calls[0]?.[1]?.credentials).toBe("include");
+    expect(hasMarker()).toBe(true);
   });
 
   it("does not refresh login failures", async () => {
@@ -119,8 +132,26 @@ describe("apiFetch", () => {
     });
 
     expect(getApiAccessToken()).toBeUndefined();
+    expect(hasMarker()).toBe(false);
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    unbind();
+    queryClient.clear();
+  });
+
+  it("does not fire the session-expired handler after a deliberate sign-out", async () => {
+    const queryClient = createQueryClient();
+    const onSessionExpired = vi.fn();
+    const unbind = bindSessionExpiration(queryClient, onSessionExpired);
+
+    fetchMock.mockImplementation(async () => authError("INVALID_REFRESH_TOKEN"));
+    setApiAccessToken("access-token");
+    endApiSession();
+
+    await expect(apiFetch("/protected")).rejects.toMatchObject({ status: 401 });
+
+    expect(hasMarker()).toBe(false);
+    expect(onSessionExpired).not.toHaveBeenCalled();
     unbind();
     queryClient.clear();
   });
@@ -145,6 +176,7 @@ describe("apiFetch", () => {
     });
 
     expect(getApiAccessToken()).toBe("expired-token");
+    expect(hasMarker()).toBe(true);
     expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
     expect(onSessionExpired).not.toHaveBeenCalled();
 

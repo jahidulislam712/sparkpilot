@@ -4,6 +4,10 @@ export function extractTokenFromLocation(hash: string): string | null {
   return hashToken || null;
 }
 
+export function buildLoginPath(next: string): string {
+  return `/login?next=${encodeURIComponent(next)}`;
+}
+
 export function getSafeRedirectPath(search: string, fallback = "/dashboard"): string {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const next = params.get("next")?.trim();

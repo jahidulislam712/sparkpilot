@@ -212,3 +212,9 @@
 
 - Split strict auth limits into independent register, login, email, token, and password buckets; exempted logout routes.
 - Exempted health checks from global limits and added validated `TRUST_PROXY_HOPS` configuration.
+
+## P7-04: Route protection and session
+
+- Added a JS-set `sparkpilot_session` marker cookie (Path=/, SameSite=Lax); `proxy.ts` and the dashboard layout redirect to `/login?next=` when it is missing. The refresh cookie keeps Path=/api/v1/auth and is never read by Next.
+- Added `useSession` (`/auth/me`) with sign-out, and a session-expired handler in `QueryProvider` that clears the query cache and marker and redirects to login.
+- Browser API calls are same-origin: Next rewrites `/api/v1/*` to server-only `API_ORIGIN` (build-time, so pass it as a Docker build arg). Set `TRUST_PROXY_HOPS=1` on the API behind the rewrite so rate limits see client IPs.

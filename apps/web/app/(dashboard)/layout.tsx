@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Bot, Inbox, LayoutDashboard, Settings, Users } from "lucide-react";
 
+import { UserMenu } from "../../components/dashboard/user-menu";
 import { ModeToggle } from "../../components/mode-toggle";
+import { requireSessionMarker } from "../../lib/server-session";
 
 const navigation = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -12,7 +14,9 @@ const navigation = [
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
-export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
+  await requireSessionMarker();
+
   return (
     <div className="min-h-screen md:grid md:grid-cols-[16rem_1fr]">
       <aside className="hidden border-r bg-sidebar text-sidebar-foreground md:flex md:flex-col">
@@ -42,9 +46,7 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
           <span className="hidden text-sm text-muted-foreground md:block">Workspace</span>
           <div className="flex items-center gap-2">
             <ModeToggle />
-            <div className="grid size-9 place-items-center rounded-full bg-secondary text-xs font-medium">
-              SP
-            </div>
+            <UserMenu />
           </div>
         </header>
         <main className="p-4 md:p-6">{children}</main>

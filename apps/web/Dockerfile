@@ -21,6 +21,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/config packages/config
 COPY packages/shared packages/shared
 COPY apps/web apps/web
+ARG API_ORIGIN
+ENV API_ORIGIN=$API_ORIGIN
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @sparkpilot/config build \
   && pnpm --filter @sparkpilot/shared build \

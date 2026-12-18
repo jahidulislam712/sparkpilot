@@ -2,32 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-const mailpitBaseUrl = `http://127.0.0.1:${process.env.MAILPIT_HTTP_PORT ?? "8025"}`;
-
-async function waitForEmailActionUrl(email: string, label: string): Promise<string> {
-  const url = new URL("/view/latest.txt", mailpitBaseUrl);
-  url.searchParams.set("query", `to:${email}`);
-
-  const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`${escapedLabel}: (\\S+)`);
-
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    const response = await fetch(url);
-    if (response.ok) {
-      const body = await response.text();
-      const match = body.match(pattern)?.[1];
-      if (match) {
-        return match;
-      }
-    } else if (response.status !== 404) {
-      throw new Error(`Mailpit returned HTTP ${response.status}`);
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-
-  throw new Error(`Timed out waiting for "${label}" email to ${email} in Mailpit`);
-}
+import { waitForEmailActionUrl } from "./helpers";
 
 test.describe("auth flows", () => {
   test("validates register form inputs before submission", async ({ page }) => {

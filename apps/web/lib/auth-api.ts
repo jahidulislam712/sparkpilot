@@ -82,3 +82,14 @@ export function confirmPasswordReset(input: ResetPasswordInput): Promise<void> {
     skipAuthRefresh: true,
   });
 }
+
+export function fetchProfile(init?: { signal?: AbortSignal }): Promise<AuthProfile> {
+  return apiFetch<AuthProfile>("/auth/me", init?.signal ? { signal: init.signal } : {});
+}
+
+export function logoutAccount(): Promise<void> {
+  return apiFetch<void>("/auth/logout", {
+    method: "POST",
+    skipAuthRefresh: true,
+  });
+}
