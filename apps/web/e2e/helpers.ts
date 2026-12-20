@@ -48,3 +48,35 @@ export async function registerVerifiedUser(
 
   return { email, password };
 }
+
+export async function signInThroughUi(page: Page, email: string, password: string): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  // Users with organizations are redirected on to /dashboard/[orgId].
+  await expect(page).toHaveURL(/\/dashboard(\/[^/]+)?$/);
+}
+
+export async function loginForAccessToken(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<string> {
+  const response = await page.request.post("/api/v1/auth/login", { data: { email, password } });
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { accessToken: string }).accessToken;
+}
+
+export async function createOrganization(
+  page: Page,
+  accessToken: string,
+  name: string,
+): Promise<{ id: string }> {
+  const response = await page.request.post("/api/v1/orgs", {
+    headers: { authorization: `Bearer ${accessToken}` },
+    data: { name },
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()) as { id: string };
+}

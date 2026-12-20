@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { clearLastUsedOrgId } from "./last-used-org";
 import { endApiSession } from "./api-client";
 import { fetchProfile, logoutAccount } from "./auth-api";
 import { queryKeys } from "./query-keys";
@@ -38,6 +39,7 @@ export function useSession(): UseSessionResult {
     onSettled: () => {
       setSignedOut(true);
       endApiSession();
+      clearLastUsedOrgId();
       router.replace("/login");
       queryClient.clear();
     },

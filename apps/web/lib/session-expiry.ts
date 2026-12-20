@@ -1,3 +1,4 @@
+import { clearLastUsedOrgId } from "./last-used-org";
 import { buildLoginPath } from "./auth-token";
 import { clearSessionMarker } from "./session-marker";
 
@@ -11,6 +12,7 @@ export function createSessionExpiredHandler(
 ): () => void {
   return () => {
     clearSessionMarker();
+    clearLastUsedOrgId();
     const { pathname, search } = getLocation();
     if (pathname === "/login") {
       return;

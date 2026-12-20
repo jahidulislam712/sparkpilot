@@ -1,13 +1,8 @@
-Read AGENTS.md first. One chunk, apps/api + packages/db: bind access tokens to their session so logout revokes them immediately.
-
-Verify first: how createAccessToken, the authenticate guard, the refresh-token/session tables (familyId, revokedAt) and the revoking code paths (logout, logout-all, change-password, reset-password, disabling a user) work today.
-
-1. createAccessToken: add a `sid` claim (the session's familyId). Login, accept-with-signup (if it exists) and refresh must pass the right familyId, so a refresh keeps the same sid.
-2. authenticate guard: after signature and expiry checks, require `sid`; look up the active session by familyId through an authRepository method (indexed lookup, one query) and also check the user is not disabled. Throw 401 `SESSION_REVOKED` when the session is missing, revoked, expired, or belongs to a different user; set request.auth.userId only after this passes. Tokens without `sid` are rejected with 401 `INVALID_ACCESS_TOKEN`.
-3. Confirm logout, logout-all, change-password, reset-password and disabling a user already revoke the affected sessions; fix any path that does not.
-4. apps/web: add `SESSION_REVOKED` to `refreshableAuthErrors` in api-client.ts. Update its tests.
-5. Docs: docs/api.md (new error code), docs/devlog.md, and a note that production ACCESS_TOKEN_TTL_MINUTES should be about 15 (do not change the local .env value).
-
-Tests: copy an access token, logout, reuse it -> 401 SESSION_REVOKED; same after logout-all, password change, password reset, and disabling the user; a fresh login works while the old token still fails; refresh keeps the same sid; an expired token still returns the expired-token code; the guard makes exactly one session query per request.
-
+Read AGENTS.md first. One chunk, apps/web: fix review findings in the URL-based organization context.
+1. org-provider.tsx: call notFound() only when the unknown id is confirmed by a successful fresh fetch (`isFetchedAfterMount && !isFetching && !query.isError`); on a failed refetch show the error state with Retry, never a 404.
+2. org-provider.tsx: `status` is "ready" for an orgId route only when `organization` is non-null; otherwise "loading".
+3. Make the unknown-org 404 render inside the dashboard shell (sidebar and header stay): do the check in a client component rendered from app/(dashboard)/dashboard/[orgId]/layout.tsx and add app/(dashboard)/dashboard/not-found.tsx. Verify by opening /dashboard/not-a-real-org; report what renders.
+4. switchOrgPath: keep only the first path segment after the org id (/dashboard/a/bots/x -> /dashboard/b/bots); drop deeper segments and the query string.
+5. Call setLastUsedOrgId when the provider confirms the URL's organization, not only on switch.
+Tests: unknown id -> 404 only after a successful fresh list; a failing refetch shows the error state and no 404; "ready" never occurs without an organization; switchOrgPath cases (/dashboard/a/bots/x, /dashboard/a, query strings); last-used org updated on direct visit.
 Do not commit. Run pnpm check and report files changed, ✅/❌, assumptions, and a Conventional Commit message.

@@ -254,10 +254,10 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** Playwright register→verify→login.
 
 ### P7-04 Route protection and session
-- [x] Next middleware cookie check + server-side session in dashboard layout; `useSession`
+- [x] Next middleware cookie check + optimistic session-marker check in dashboard layout; API validates; `useSession`
 
 ### P7-05 Organization context and `<Can>`
-- [ ] Org switcher, `useOrg`, `<Can permission>` using the shared matrix
+- [x] Org switcher, `useOrg`, `<Can permission>` using the shared matrix
 **Done:** VIEWER sees no write actions; API still rejects forged calls.
 
 ### P7-06 Members UI

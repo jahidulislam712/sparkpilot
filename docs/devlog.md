@@ -223,3 +223,20 @@
 - Added a JS-set `sparkpilot_session` marker cookie (Path=/, SameSite=Lax); `proxy.ts` and the dashboard layout redirect to `/login?next=` when it is missing. The refresh cookie keeps Path=/api/v1/auth and is never read by Next.
 - Added `useSession` (`/auth/me`) with sign-out, and a session-expired handler in `QueryProvider` that clears the query cache and marker and redirects to login.
 - Browser API calls are same-origin: Next rewrites `/api/v1/*` to server-only `API_ORIGIN` (build-time, so pass it as a Docker build arg). Set `TRUST_PROXY_HOPS=1` on the API behind the rewrite so rate limits see client IPs.
+
+## P7-05: Organization context and `<Can>`
+
+- Added `OrgProvider`/`useOrg` (memberships from `GET /orgs`), an org switcher in the topbar, and `<Can>`/`useCan` backed by the shared `can()` matrix; unknown role denies by default.
+- The active organization is a stored preference, validated against the API's membership list on every load and cleared on sign-out; tenant query keys already include `orgId`, so switching never mixes cached data.
+- Dashboard navigation hides Members and Settings from roles without `members:read` / `organization:update`. Playwright proves a VIEWER sees no write navigation and that forged invite/update calls still return 403.
+
+## URL-based organization
+
+- Dashboard pages now live under `/dashboard/[orgId]/...`; `/dashboard` redirects to the last used organization (if still a member), else the first membership, else shows the onboarding state.
+- `OrgProvider` resolves the URL's `orgId` against `GET /orgs`; unknown ids render `notFound()` after confirming against a fresh list. `localStorage` keeps the last-used preference on switches and direct visits.
+- The switcher keeps the first section when changing organization, dropping resource paths. All tenant query keys start with `["org", orgId]`.
+
+## Organization route review fixes
+
+- Confirm unknown organizations with a successful fresh membership fetch; failed checks offer retry within the dashboard shell.
+- Preserve the first section on organization switches and remember direct visits to confirmed organizations.

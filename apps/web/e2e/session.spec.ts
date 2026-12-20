@@ -19,7 +19,7 @@ test.describe("route protection and session", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome to SparkPilot" })).toBeVisible();
   });
 
   test("keeps the refresh cookie scoped to the auth routes behind the same-origin proxy", async ({

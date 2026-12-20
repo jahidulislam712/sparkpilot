@@ -505,4 +505,41 @@ describe("tenant organization routes", () => {
     expect(agent.membershipService.remove).not.toHaveBeenCalled();
     expect(agent.membershipService.list).not.toHaveBeenCalled();
   });
+
+  it("rejects forged write calls from a VIEWER token on every tenant write endpoint", async () => {
+    const viewer = createApplication(MemberRole.VIEWER);
+    const token = await bearerToken();
+    const orgUrl = `/api/v1/orgs/${organization.id}`;
+    const forgedCalls = [
+      ["PATCH org", () => request(viewer.app).patch(orgUrl).send({ name: "Hijacked" })],
+      [
+        "POST invitation",
+        () =>
+          request(viewer.app).post(`${orgUrl}/invitations`).send({
+            email: "intruder@example.test",
+            role: MemberRole.ADMIN,
+          }),
+      ],
+      ["DELETE invitation", () => request(viewer.app).delete(`${orgUrl}/invitations/invitation-1`)],
+      [
+        "PATCH member role",
+        () =>
+          request(viewer.app).patch(`${orgUrl}/members/user-2`).send({ role: MemberRole.OWNER }),
+      ],
+      ["DELETE member", () => request(viewer.app).delete(`${orgUrl}/members/user-2`)],
+    ] as const;
+
+    for (const [label, send] of forgedCalls) {
+      const response = await send().set("Authorization", `Bearer ${token}`);
+
+      expect(response.status, label).toBe(403);
+      expect(response.body.code, label).toBe("PERMISSION_DENIED");
+    }
+
+    expect(viewer.organizationService.update).not.toHaveBeenCalled();
+    expect(viewer.invitationService.create).not.toHaveBeenCalled();
+    expect(viewer.invitationService.revoke).not.toHaveBeenCalled();
+    expect(viewer.membershipService.changeRole).not.toHaveBeenCalled();
+    expect(viewer.membershipService.remove).not.toHaveBeenCalled();
+  });
 });

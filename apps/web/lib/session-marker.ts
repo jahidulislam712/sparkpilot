@@ -25,7 +25,7 @@ export function buildClearedSessionMarkerCookie(secure: boolean): string {
   ].join("; ");
 }
 
-function isSecureContext(): boolean {
+function isHttps(): boolean {
   return window.location.protocol === "https:";
 }
 
@@ -33,12 +33,12 @@ export function setSessionMarker(): void {
   if (typeof document === "undefined") {
     return;
   }
-  document.cookie = buildSessionMarkerCookie(isSecureContext());
+  document.cookie = buildSessionMarkerCookie(isHttps());
 }
 
 export function clearSessionMarker(): void {
   if (typeof document === "undefined") {
     return;
   }
-  document.cookie = buildClearedSessionMarkerCookie(isSecureContext());
+  document.cookie = buildClearedSessionMarkerCookie(isHttps());
 }
