@@ -1,5 +1,10 @@
 # Development log
 
+## P7-06: Members UI
+
+- Added an organization members table with filtering, sorting, pagination, role changes, removal, and pending invitations.
+- Added a validated invite dialog and TanStack Query mutation refreshes for member and invitation changes.
+
 ## P6-06: Admin audit and jobs views
 
 - Added platform-admin audit-log and processing-job list endpoints with status and organization filters.

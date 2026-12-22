@@ -66,3 +66,5 @@
 | @testing-library/jest-dom       |            8.0.0 | DOM matchers for Vitest |
 | @testing-library/user-event     |          14.6.15 | Simulated user interactions |
 | jsdom                           |           31.0.1 | Browser-like Vitest environment |
+| TanStack Table                  |            8.21.3 | Accessible client-side member sorting, filtering, and pagination |
+| Radix Dialog                    |            1.3.6 | Accessible organization invitation dialog |

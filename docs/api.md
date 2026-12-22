@@ -159,3 +159,11 @@ Optional filters are `status`, `organizationId`, and `type`.
 
 `DELETE /api/v1/orgs/:orgId` requires `ORGANIZATION_DELETE` and soft-deletes the organization for 30 days. Deleted organizations are hidden from member reads.
 `POST /api/v1/orgs/:orgId/restore` allows an owner to restore within the 30-day window. It returns `410 ORGANIZATION_RESTORE_WINDOW_EXPIRED` after that window.
+
+## Organization members and invitations
+
+Tenant members require `MEMBERS_READ`; invitation creation and revocation require `MEMBERS_INVITE`; role changes require `MEMBERS_CHANGE_ROLE`; removals require `MEMBERS_REMOVE`.
+`GET /api/v1/orgs/:orgId/members` lists direct members. `PATCH /api/v1/orgs/:orgId/members/:memberId` accepts `{ "role": "OWNER" | "ADMIN" | "AGENT" | "VIEWER" }`.
+`DELETE /api/v1/orgs/:orgId/members/:memberId` returns `204`. `GET /api/v1/orgs/:orgId/invitations` lists pending invitations.
+`POST /api/v1/orgs/:orgId/invitations` accepts `{ "email": "...", "role": "ADMIN" | "AGENT" | "VIEWER" }` and returns `201`.
+`DELETE /api/v1/orgs/:orgId/invitations/:invitationId` returns the revoked invitation.

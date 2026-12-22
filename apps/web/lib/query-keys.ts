@@ -25,5 +25,7 @@ export const queryKeys = {
   members: {
     all: (organizationId: string) => [...tenant(organizationId), "members"] as const,
     list: (organizationId: string) => [...tenant(organizationId), "members", "list"] as const,
+    invitations: (organizationId: string) =>
+      [...tenant(organizationId), "members", "invitations"] as const,
   },
 };
