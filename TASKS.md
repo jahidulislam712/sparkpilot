@@ -263,10 +263,10 @@ Goal: empty workspace every later chunk plugs into.
 **Done:** VIEWER sees no write actions; an API test shows a VIEWER token gets 403 on a write endpoint (forged call); unknown org id shows 404; a failed membership fetch shows an error with Retry, not a 404.
 
 ### P7-06 Members UI
-- [ ] TanStack Table (sort, filter, paginate), invite dialog, change role, remove
+- [x] TanStack Table (sort, filter, paginate), invite dialog, change role, remove
 
 ### P7-07 Platform admin UI
-- [ ] `/admin`: orgs table + detail, suspend/restore, users, audit log, jobs; reachable only by `PLATFORM_ADMIN`
+- [x] `/admin`: orgs table + detail, suspend/restore, users, audit log, jobs; reachable only by `PLATFORM_ADMIN`
 
 ---
 

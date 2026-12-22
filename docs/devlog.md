@@ -1,5 +1,10 @@
 # Development log
 
+## P7-07: Platform admin mutation typing
+
+- Fixed user-action mutation return type for account updates and logout.
+- Preserved existing action results, error handling, and query invalidation.
+
 ## P7-07: Platform admin UI
 
 - Added `/admin` organization, user, audit-log, and processing-job views restricted to `PLATFORM_ADMIN`.

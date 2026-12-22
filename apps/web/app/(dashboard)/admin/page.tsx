@@ -86,7 +86,7 @@ export default function PlatformAdminPage() {
   });
 
   const userMutation = useMutation({
-    mutationFn: (input: { id: string; action: "disable" | "enable" | "logout" }) => {
+    mutationFn: async (input: { id: string; action: "disable" | "enable" | "logout" }) => {
       if (input.action === "enable") return enableAdminUser(input.id);
       if (input.action === "logout") return logoutAdminUser(input.id);
       return disableAdminUser(input.id);

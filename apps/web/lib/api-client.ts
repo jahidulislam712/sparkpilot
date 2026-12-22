@@ -13,6 +13,7 @@ export interface ApiProblem {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly detail: string;
   readonly details: unknown;
   readonly requestId?: string;
 
@@ -21,6 +22,7 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.status = problem.status;
     this.code = problem.code;
+    this.detail = problem.detail;
     this.details = problem.details;
     if (problem.requestId !== undefined) {
       this.requestId = problem.requestId;
