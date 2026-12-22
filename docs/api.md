@@ -141,6 +141,13 @@ Unknown or soft-deleted organizations return `404 ORGANIZATION_NOT_FOUND`.
 `POST /api/v1/admin/orgs/:id/suspend` and `POST /api/v1/admin/orgs/:id/unsuspend` change organization status and block member and widget access while suspended.
 `DELETE /api/v1/admin/orgs/:id/purge` requires `{ "confirmation": "PURGE" }`. The organization must be soft-deleted first.
 
+## Platform user administration
+
+`GET /api/v1/admin/users` requires an active platform administrator and supports search, enabled/disabled filtering, sort, and page or cursor pagination.
+`POST /api/v1/admin/users/:id/disable` disables the account and revokes active refresh tokens. Platform administrator accounts are protected.
+`POST /api/v1/admin/users/:id/enable` restores account access. `POST /api/v1/admin/users/:id/logout` revokes all refresh tokens for a normal user.
+Unknown users return `404 USER_NOT_FOUND`. Protected platform administrator account changes return `409 PLATFORM_ADMIN_ACCOUNT_PROTECTED`.
+
 ## Organization soft delete
 
 `DELETE /api/v1/orgs/:orgId` requires `ORGANIZATION_DELETE` and soft-deletes the organization for 30 days. Deleted organizations are hidden from member reads.

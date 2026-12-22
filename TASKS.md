@@ -230,7 +230,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** suspended org's members and widget are blocked.
 
 ### P6-04 Users (admin API)
-- [ ] List/search users, disable/enable (`disabledAt`), force logout (revoke refresh tokens)
+- [x] List/search users, disable/enable (`disabledAt`), force logout (revoke refresh tokens)
 
 ### P6-05 Plan override
 - [ ] Admin can grant a complimentary plan or limit override for an org (stored on org, respected by entitlements later)

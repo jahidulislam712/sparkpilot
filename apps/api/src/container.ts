@@ -7,11 +7,13 @@ import {
   createAuditRepository,
   createPlatformAdminRepository,
   createPlatformOrganizationRepository,
+  createPlatformUserRepository,
   type DatabaseClient,
   type AuthSessionRepository,
   type OrganizationAccessRepository,
   type PlatformAdminRepository,
   type PlatformOrganizationRepository,
+  type PlatformUserRepository,
 } from "@sparkpilot/db";
 import type { Env } from "@sparkpilot/config/env";
 
@@ -34,6 +36,10 @@ import {
   createAdminOrganizationService,
   type AdminOrganizationService,
 } from "./modules/platform/platform-organization.service.js";
+import {
+  createAdminUserService,
+  type AdminUserService,
+} from "./modules/platform/platform-user.service.js";
 
 export interface Services {
   auth: AuthService;
@@ -45,7 +51,9 @@ export interface Services {
   audit: AuditService;
   platformAdminRepository: PlatformAdminRepository;
   platformOrganizationRepository: PlatformOrganizationRepository;
+  platformUserRepository: PlatformUserRepository;
   adminOrganization: AdminOrganizationService;
+  adminUser: AdminUserService;
 }
 
 export function createServices(
@@ -61,8 +69,10 @@ export function createServices(
   const auditRepository = createAuditRepository(database);
   const platformAdminRepository = createPlatformAdminRepository(database);
   const platformOrganizationRepository = createPlatformOrganizationRepository(database);
+  const platformUserRepository = createPlatformUserRepository(database);
   const adminOrganization =
     overrides.adminOrganization ?? createAdminOrganizationService(platformOrganizationRepository);
+  const adminUser = overrides.adminUser ?? createAdminUserService(platformUserRepository);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -119,7 +129,9 @@ export function createServices(
     platformAdminRepository: overrides.platformAdminRepository ?? platformAdminRepository,
     platformOrganizationRepository:
       overrides.platformOrganizationRepository ?? platformOrganizationRepository,
+    platformUserRepository: overrides.platformUserRepository ?? platformUserRepository,
     adminOrganization,
+    adminUser,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

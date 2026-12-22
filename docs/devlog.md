@@ -1,5 +1,10 @@
 # Development log
 
+## P6-04: Platform user admin API
+
+- Added platform-admin user search and pagination, account disable/enable, and force logout routes.
+- Disable and logout mutations revoke refresh tokens and write platform-admin audit records in the same transaction.
+
 ## P6-02: Platform organization admin API
 
 - Added platform-admin organization list and detail endpoints with search, status filtering, pagination, members, plan, usage, and job counts.
