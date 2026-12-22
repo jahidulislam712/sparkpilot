@@ -14,6 +14,7 @@
     "format": "prettier --write \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,yaml,yml}\"",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check:changed": "turbo run test typecheck --filter='...[origin/development]' --output-logs=errors-only",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @sparkpilot/web test:e2e",
     "test:unit": "turbo run test:unit",

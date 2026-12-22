@@ -5,6 +5,7 @@ import { createAuthModule } from "../modules/auth/auth.module.js";
 import type { Guards } from "../middleware/guards.js";
 import { createAuditModule } from "../modules/audit/audit.module.js";
 import { createOrganizationModule } from "../modules/organization/organization.module.js";
+import { createAdminOrganizationModule } from "../modules/platform/platform-organization.module.js";
 
 export function createApiRouter(services: Services, guards: Guards): Router {
   const router = Router();
@@ -23,5 +24,6 @@ export function createApiRouter(services: Services, guards: Guards): Router {
     ),
   );
   router.use("/orgs", createAuditModule(services.audit, guards));
+  router.use("/admin/orgs", createAdminOrganizationModule(services.adminOrganization, guards));
   return router;
 }

@@ -131,3 +131,9 @@ Errors:
 
 `GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination.
 Owners and admins can list tenant-sensitive actions such as invitation creation/revocation/acceptance and member role/removal changes.
+
+## Platform organization administration
+
+`GET /api/v1/admin/orgs` requires an active platform administrator and supports search, status, sort, and page or cursor pagination.
+`GET /api/v1/admin/orgs/:id` requires an active platform administrator and returns organization members, subscription plan, usage records, and processing job count.
+Unknown or soft-deleted organizations return `404 ORGANIZATION_NOT_FOUND`.

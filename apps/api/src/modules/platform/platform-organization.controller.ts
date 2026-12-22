@@ -1,0 +1,27 @@
+import type { RequestHandler } from "express";
+
+import type { AdminOrganizationParams, AdminOrganizationQuery } from "@sparkpilot/shared";
+
+import { getValidatedParams, getValidatedQuery } from "../../middleware/validate.js";
+import type { AdminOrganizationService } from "./platform-organization.service.js";
+
+export interface AdminOrganizationController {
+  list: RequestHandler;
+  get: RequestHandler;
+}
+
+export function createAdminOrganizationController(
+  service: AdminOrganizationService,
+): AdminOrganizationController {
+  const list: RequestHandler = async (request, response) => {
+    const query = getValidatedQuery<AdminOrganizationQuery>(request);
+    response.status(200).json(await service.list(query));
+  };
+
+  const get: RequestHandler = async (request, response) => {
+    const params = getValidatedParams<AdminOrganizationParams>(request);
+    response.status(200).json(await service.get(params.id));
+  };
+
+  return { list, get };
+}

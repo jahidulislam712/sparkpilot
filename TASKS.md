@@ -223,7 +223,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** normal user gets 403.
 
 ### P6-02 Organizations (admin API)
-- [ ] `GET /admin/orgs` (search, status, paginate), `GET /admin/orgs/:id` (members, plan, usage, jobs count)
+- [x] `GET /admin/orgs` (search, status, paginate), `GET /admin/orgs/:id` (members, plan, usage, jobs count)
 
 ### P6-03 Suspend, restore, purge
 - [ ] Suspend/unsuspend org; restore soft-deleted org; manual purge with confirmation
@@ -254,11 +254,13 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** Playwright register→verify→login.
 
 ### P7-04 Route protection and session
-- [x] Next middleware cookie check + optimistic session-marker check in dashboard layout; API validates; `useSession`
+- [x] `proxy.ts` (Next 16's name for middleware) and the dashboard layout redirect to `/login?next=...` when the `sparkpilot_session` marker cookie is missing (optimistic check only; the API validates the session); marker is set on login and refresh and cleared on session end; `useSession` (backed by `/auth/me`) and sign-out (`POST /auth/logout`, clear marker, query cache and stored org, redirect to `/login`)
 
 ### P7-05 Organization context and `<Can>`
-- [x] Org switcher, `useOrg`, `<Can permission>` using the shared matrix
-**Done:** VIEWER sees no write actions; API still rejects forged calls.
+- [x] Active organization comes from the URL (`/dashboard/[orgId]/...`) and is verified against the user's memberships (unknown id → 404 inside the dashboard shell); `/dashboard` redirects to the last-used org, else the first membership, else the empty/onboarding state; localStorage holds only the last-used org
+- [x] Org switcher (keeps the first sub-path after the org id), `useOrg`, `<Can permission>` / `useCan` using the shared role→permission matrix; unknown role denies by default
+- [x] Tenant query keys include the `orgId`, so switching organizations never shows another org's cached data
+**Done:** VIEWER sees no write actions; an API test shows a VIEWER token gets 403 on a write endpoint (forged call); unknown org id shows 404; a failed membership fetch shows an error with Retry, not a 404.
 
 ### P7-06 Members UI
 - [ ] TanStack Table (sort, filter, paginate), invite dialog, change role, remove

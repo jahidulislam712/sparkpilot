@@ -1,5 +1,10 @@
 # Development log
 
+## P6-02: Platform organization admin API
+
+- Added platform-admin organization list and detail endpoints with search, status filtering, pagination, members, plan, usage, and job counts.
+- Added shared organization contracts and focused service tests for list pagination and unknown organizations.
+
 ## P0-01: Monorepo skeleton
 
 - Added pnpm workspaces, Turborepo tasks, Node 24 pinning, and shared workspace configuration.

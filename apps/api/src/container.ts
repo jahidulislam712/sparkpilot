@@ -6,10 +6,12 @@ import {
   createOrganizationMembershipRepository,
   createAuditRepository,
   createPlatformAdminRepository,
+  createPlatformOrganizationRepository,
   type DatabaseClient,
   type AuthSessionRepository,
   type OrganizationAccessRepository,
   type PlatformAdminRepository,
+  type PlatformOrganizationRepository,
 } from "@sparkpilot/db";
 import type { Env } from "@sparkpilot/config/env";
 
@@ -28,6 +30,10 @@ import {
   type MembershipService,
 } from "./modules/organization/membership.service.js";
 import { createAuditService, type AuditService } from "./modules/audit/audit.service.js";
+import {
+  createAdminOrganizationService,
+  type AdminOrganizationService,
+} from "./modules/platform/platform-organization.service.js";
 
 export interface Services {
   auth: AuthService;
@@ -38,6 +44,8 @@ export interface Services {
   membership: MembershipService;
   audit: AuditService;
   platformAdminRepository: PlatformAdminRepository;
+  platformOrganizationRepository: PlatformOrganizationRepository;
+  adminOrganization: AdminOrganizationService;
 }
 
 export function createServices(
@@ -52,6 +60,9 @@ export function createServices(
   const organizationMembershipRepository = createOrganizationMembershipRepository(database);
   const auditRepository = createAuditRepository(database);
   const platformAdminRepository = createPlatformAdminRepository(database);
+  const platformOrganizationRepository = createPlatformOrganizationRepository(database);
+  const adminOrganization =
+    overrides.adminOrganization ?? createAdminOrganizationService(platformOrganizationRepository);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -106,6 +117,9 @@ export function createServices(
     membership,
     audit,
     platformAdminRepository: overrides.platformAdminRepository ?? platformAdminRepository,
+    platformOrganizationRepository:
+      overrides.platformOrganizationRepository ?? platformOrganizationRepository,
+    adminOrganization,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

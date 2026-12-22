@@ -9,3 +9,4 @@ export * from "./organization/organization-invitation.repository.js";
 export * from "./organization/membership.repository.js";
 export * from "./audit/audit.repository.js";
 export * from "./platform/platform-admin.repository.js";
+export * from "./platform/platform-organization.repository.js";
