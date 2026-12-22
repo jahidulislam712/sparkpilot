@@ -3,6 +3,7 @@
 | Package                         | Resolved version | Added for                                |
 | ------------------------------- | ---------------: | ---------------------------------------- |
 | Node.js                         |          24.15.0 | Supported runtime                        |
+| Alpine BusyBox packages (API)   |    >=1.37.0-r34 | Fix BusyBox security vulnerabilities in API runtime |
 | pnpm                            |           12.6.0 | Workspace package manager                |
 | turbo                           |          2.11.13 | Monorepo task runner                     |
 | TypeScript                      |            6.0.3 | Shared strict compiler configuration     |

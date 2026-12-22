@@ -1,5 +1,10 @@
 # Development log
 
+## P1-02: API image security
+
+- Require Alpine BusyBox runtime packages at version `1.37.0-r34` or newer.
+- Preserve the existing Alpine package upgrade and non-root runtime.
+
 ## P7-07: Auth profile typing
 
 - Preserved repository user fields through the active-user guard.
