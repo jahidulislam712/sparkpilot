@@ -8,12 +8,14 @@ import {
   createPlatformAdminRepository,
   createPlatformOrganizationRepository,
   createPlatformUserRepository,
+  createPlatformObservabilityRepository,
   type DatabaseClient,
   type AuthSessionRepository,
   type OrganizationAccessRepository,
   type PlatformAdminRepository,
   type PlatformOrganizationRepository,
   type PlatformUserRepository,
+  type PlatformObservabilityRepository,
 } from "@sparkpilot/db";
 import type { Env } from "@sparkpilot/config/env";
 
@@ -40,6 +42,14 @@ import {
   createAdminUserService,
   type AdminUserService,
 } from "./modules/platform/platform-user.service.js";
+import {
+  createAdminObservabilityService,
+  createAdminAuditService,
+  createAdminJobService,
+  type AdminObservabilityService,
+  type AdminAuditService,
+  type AdminJobService,
+} from "./modules/platform/platform-observability.service.js";
 
 export interface Services {
   auth: AuthService;
@@ -54,6 +64,10 @@ export interface Services {
   platformUserRepository: PlatformUserRepository;
   adminOrganization: AdminOrganizationService;
   adminUser: AdminUserService;
+  platformObservabilityRepository: PlatformObservabilityRepository;
+  adminObservability: AdminObservabilityService;
+  adminAudit: AdminAuditService;
+  adminJob: AdminJobService;
 }
 
 export function createServices(
@@ -70,9 +84,16 @@ export function createServices(
   const platformAdminRepository = createPlatformAdminRepository(database);
   const platformOrganizationRepository = createPlatformOrganizationRepository(database);
   const platformUserRepository = createPlatformUserRepository(database);
+  const platformObservabilityRepository = createPlatformObservabilityRepository(database);
   const adminOrganization =
     overrides.adminOrganization ?? createAdminOrganizationService(platformOrganizationRepository);
   const adminUser = overrides.adminUser ?? createAdminUserService(platformUserRepository);
+  const adminObservability =
+    overrides.adminObservability ??
+    createAdminObservabilityService(platformObservabilityRepository);
+  const adminAudit =
+    overrides.adminAudit ?? createAdminAuditService(platformObservabilityRepository);
+  const adminJob = overrides.adminJob ?? createAdminJobService(platformObservabilityRepository);
   const mailer = createMailer(
     config.EMAIL_MODE === "console"
       ? { mode: "console" }
@@ -132,6 +153,11 @@ export function createServices(
     platformUserRepository: overrides.platformUserRepository ?? platformUserRepository,
     adminOrganization,
     adminUser,
+    platformObservabilityRepository:
+      overrides.platformObservabilityRepository ?? platformObservabilityRepository,
+    adminObservability,
+    adminAudit,
+    adminJob,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

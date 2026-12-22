@@ -11,3 +11,4 @@ export * from "./audit/audit.repository.js";
 export * from "./platform/platform-admin.repository.js";
 export * from "./platform/platform-organization.repository.js";
 export * from "./platform/platform-user.repository.js";
+export * from "./platform/platform-observability.repository.js";

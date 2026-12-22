@@ -1,5 +1,10 @@
 # Development log
 
+## P6-06: Admin audit and jobs views
+
+- Added platform-admin audit-log and processing-job list endpoints with status and organization filters.
+- Added shared observability contracts, pagination support, and focused service tests.
+
 ## P6-04: Platform user admin API
 
 - Added platform-admin user search and pagination, account disable/enable, and force logout routes.

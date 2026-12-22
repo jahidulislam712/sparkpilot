@@ -236,7 +236,7 @@ Goal: empty workspace every later chunk plugs into.
 - [ ] Admin can grant a complimentary plan or limit override for an org (stored on org, respected by entitlements later)
 
 ### P6-06 Admin audit and jobs views (API)
-- [ ] `GET /admin/audit-logs`, `GET /admin/jobs` (`ProcessingJob`, filter by status)
+- [x] `GET /admin/audit-logs`, `GET /admin/jobs` (`ProcessingJob`, filter by status)
 
 ---
 

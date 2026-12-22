@@ -112,6 +112,7 @@ export function createPlatformUserRepository(db: DatabaseClient): PlatformUserRe
       return {
         data: sorted.slice(start, start + params.limit).map(mapResource),
         total: filtered.length,
+        users,
       };
     },
 
