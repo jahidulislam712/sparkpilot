@@ -1,6 +1,8 @@
 "use client";
 
-import { Loader2, LogOut } from "lucide-react";
+import { PlatformRole } from "@sparkpilot/shared";
+import { Loader2, LogOut, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 
 import { useSession } from "../../lib/use-session";
 import { Button } from "../ui/button";
@@ -53,6 +55,17 @@ export function UserMenu() {
               <p className="truncate text-xs font-normal text-muted-foreground">{user.email}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="-mx-1 my-1 h-px bg-border" />
+            {user.platformRole === PlatformRole.PLATFORM_ADMIN ? (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link href="/admin">
+                    <ShieldCheck />
+                    Platform admin
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="-mx-1 my-1 h-px bg-border" />
+              </>
+            ) : null}
           </>
         ) : null}
         <DropdownMenuItem disabled={isSigningOut} onSelect={signOut}>

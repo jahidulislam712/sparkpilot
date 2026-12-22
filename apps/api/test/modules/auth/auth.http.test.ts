@@ -871,7 +871,12 @@ describe("POST /api/v1/auth/reset-password", () => {
     });
 
     it("returns the authenticated user's profile", async () => {
-      const profile = { id: "user-1", email: "ada@example.com", name: "Ada" };
+      const profile = {
+        id: "user-1",
+        email: "ada@example.com",
+        name: "Ada",
+        platformRole: "USER" as const,
+      };
       const authService = createTestAuthService({
         getProfile: vi.fn().mockResolvedValue(profile),
       });
@@ -891,7 +896,12 @@ describe("POST /api/v1/auth/reset-password", () => {
     });
 
     it("validates and applies profile updates", async () => {
-      const profile = { id: "user-1", email: "ada@example.com", name: "Ada Byron" };
+      const profile = {
+        id: "user-1",
+        email: "ada@example.com",
+        name: "Ada Byron",
+        platformRole: "USER" as const,
+      };
       const authService = createTestAuthService({
         updateProfile: vi.fn().mockResolvedValue(profile),
       });

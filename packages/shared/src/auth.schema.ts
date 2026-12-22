@@ -65,6 +65,7 @@ export const authProfileSchema = z.object({
   id: z.string().min(1),
   email: z.email(),
   name: z.string(),
+  platformRole: z.enum([PlatformRole.USER, PlatformRole.PLATFORM_ADMIN]),
 });
 
 export type AuthProfile = z.output<typeof authProfileSchema>;

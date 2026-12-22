@@ -111,8 +111,13 @@ function requireActiveUser(user: UserWithPasswordHash | null): UserWithPasswordH
   return user;
 }
 
-function authProfile(user: { id: string; email: string; name: string }): AuthProfile {
-  return { id: user.id, email: user.email, name: user.name };
+function authProfile(user: {
+  id: string;
+  email: string;
+  name: string;
+  platformRole: AuthProfile["platformRole"];
+}): AuthProfile {
+  return { id: user.id, email: user.email, name: user.name, platformRole: user.platformRole };
 }
 
 function createRefreshTokenCredentials(refreshTokenDays: number): RefreshTokenCredentials {

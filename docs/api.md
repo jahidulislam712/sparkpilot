@@ -15,6 +15,8 @@ Each auth bucket allows `AUTH_RATE_LIMIT_POINTS` requests per `AUTH_RATE_LIMIT_D
 | `GET /api/v1/auth/me`, `PATCH /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` | Global limit only                                    |
 | `POST /api/v1/orgs/invitations/preview`, `POST /api/v1/orgs/invitations/accept-with-signup`                                             | Separate invitation bucket, same auth limit settings |
 
+`GET /api/v1/auth/me` and `PATCH /api/v1/auth/me` include `platformRole`. The web uses it only for navigation; `/admin/*` authorization is always enforced by the API database guard.
+
 Set `TRUST_PROXY_HOPS` to the exact number of trusted reverse-proxy hops; default is `0`.
 Leave it at `0` unless requests pass through a trusted proxy, or clients could spoof forwarded IP headers.
 

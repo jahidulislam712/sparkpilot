@@ -1,3 +1,5 @@
+import type { PlatformRole } from "@sparkpilot/shared";
+
 import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface RegisterAccountInput {
@@ -32,6 +34,7 @@ export interface AuthUserProfile {
   id: string;
   email: string;
   name: string;
+  platformRole: PlatformRole;
 }
 
 export interface UpdatePasswordHashInput {
@@ -138,7 +141,7 @@ function isDuplicateEmailError(error: unknown): boolean {
 export interface AuthRepository {
   register(input: RegisterAccountInput): Promise<RegisteredAccount>;
   findUserByEmail(email: string): Promise<UserWithPasswordHash | null>;
-  findUserById(userId: string): Promise<UserWithPasswordHash | null>;
+  findUserById(userId: string): Promise<(UserWithPasswordHash & AuthUserProfile) | null>;
   updateUserName(userId: string, name: string): Promise<AuthUserProfile | null>;
   updatePasswordHashIfUnchanged(input: UpdatePasswordHashInput): Promise<boolean>;
   createLoginSession(input: CreateLoginSessionInput): Promise<boolean>;
@@ -196,7 +199,15 @@ export const createAuthRepository = (
 
     async findUserById(userId) {
       const user = await db.orm.public.User.whereUnique({ id: userId })
-        .select("id", "email", "name", "passwordHash", "emailVerifiedAt", "disabledAt")
+        .select(
+          "id",
+          "email",
+          "name",
+          "platformRole",
+          "passwordHash",
+          "emailVerifiedAt",
+          "disabledAt",
+        )
         .first();
 
       return user ?? null;
@@ -225,7 +236,7 @@ export const createAuthRepository = (
     async updateUserName(userId, name) {
       return db.transaction(async (tx) => {
         const user = await tx.orm.public.User.whereUnique({ id: userId })
-          .select("id", "email", "name")
+          .select("id", "email", "name", "platformRole")
           .forUpdate()
           .first();
 

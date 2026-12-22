@@ -1,5 +1,11 @@
 # Development log
 
+## P7-07: Platform admin UI
+
+- Added `/admin` organization, user, audit-log, and processing-job views restricted to `PLATFORM_ADMIN`.
+- Added typed platform admin API helpers and profile role exposure for the web access gate.
+- Separated global platform query keys from tenant keys and preserved prefix invalidation.
+
 ## P7-06: Members UI
 
 - Added an organization members table with filtering, sorting, pagination, role changes, removal, and pending invitations.

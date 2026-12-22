@@ -3,6 +3,8 @@
 // queryClient.removeQueries({ queryKey: queryKeys.tenant(organizationId) }).
 const tenant = (organizationId: string) => ["org", organizationId] as const;
 
+type PlatformListFilters = { search: string; page: number };
+
 export const queryKeys = {
   auth: {
     all: ["auth"] as const,
@@ -27,5 +29,24 @@ export const queryKeys = {
     list: (organizationId: string) => [...tenant(organizationId), "members", "list"] as const,
     invitations: (organizationId: string) =>
       [...tenant(organizationId), "members", "invitations"] as const,
+  },
+  platform: {
+    organizations: {
+      all: () => ["platform", "organizations"] as const,
+      list: (filters: PlatformListFilters) =>
+        ["platform", "organizations", "list", filters] as const,
+      detail: (organizationId: string) =>
+        ["platform", "organizations", "detail", organizationId] as const,
+    },
+    users: {
+      all: () => ["platform", "users"] as const,
+      list: (filters: PlatformListFilters) => ["platform", "users", "list", filters] as const,
+    },
+    auditLogs: {
+      list: (filters: PlatformListFilters) => ["platform", "audit-logs", "list", filters] as const,
+    },
+    jobs: {
+      list: (filters: PlatformListFilters) => ["platform", "jobs", "list", filters] as const,
+    },
   },
 };

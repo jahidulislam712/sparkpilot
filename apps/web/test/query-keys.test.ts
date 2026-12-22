@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { queryKeys } from "../lib/query-keys";
 
-// Keys that are not tenant data: they belong to the user, not to one organization.
-const userScoped = new Set(["auth", "memberships"]);
+// These keys represent user or platform-wide data, not a single tenant.
+const nonTenant = new Set(["auth", "memberships", "platform"]);
 
 function collectKeyFactories(
   node: object,
   path: string[] = [],
 ): { path: string; factory: (...args: string[]) => readonly unknown[] }[] {
   return Object.entries(node).flatMap(([name, value]) => {
-    if (path.length === 0 && userScoped.has(name)) {
+    if (path.length === 0 && nonTenant.has(name)) {
       return [];
     }
     if (typeof value === "function") {
@@ -45,5 +45,35 @@ describe("queryKeys", () => {
 
     expect(startsWithRoot(queryKeys.bots.list("org-a"))).toBe(true);
     expect(startsWithRoot(queryKeys.bots.list("org-b"))).toBe(false);
+  });
+
+  it("keeps global platform lists separate by resource and filters", () => {
+    const filters = { search: "acme", page: 1 };
+    const keys = [
+      queryKeys.platform.organizations.list(filters),
+      queryKeys.platform.users.list(filters),
+      queryKeys.platform.auditLogs.list(filters),
+      queryKeys.platform.jobs.list(filters),
+    ];
+
+    expect(keys.every((key) => key[0] === "platform")).toBe(true);
+    expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
+    expect(queryKeys.platform.organizations.list(filters)).not.toEqual(
+      queryKeys.platform.organizations.list({ ...filters, page: 2 }),
+    );
+    expect(queryKeys.platform.organizations.list(filters)).not.toEqual(
+      queryKeys.platform.organizations.list({ ...filters, search: "other" }),
+    );
+  });
+
+  it("keeps platform organization details distinct and covered by the invalidation prefix", () => {
+    const root = queryKeys.platform.organizations.all();
+    const list = queryKeys.platform.organizations.list({ search: "", page: 1 });
+    const detail = queryKeys.platform.organizations.detail("org-a");
+
+    expect(detail).not.toEqual(queryKeys.platform.organizations.detail("org-b"));
+    expect(detail).not.toEqual(list);
+    expect(list.slice(0, root.length)).toEqual(root);
+    expect(detail.slice(0, root.length)).toEqual(root);
   });
 });

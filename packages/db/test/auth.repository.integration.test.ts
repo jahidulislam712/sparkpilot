@@ -427,6 +427,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
       id: account.user.id,
       email: input.email,
       name: "Updated Name",
+      platformRole: "USER",
     });
 
     const refreshTokenHash = createHash("sha256").update(randomUUID()).digest("hex");

@@ -678,11 +678,17 @@ describe("auth service", () => {
       id: "user-1",
       email: "ada@example.com",
       name: "Ada",
+      platformRole: "USER" as const,
       passwordHash: "stored-hash",
       emailVerifiedAt: new Date(),
       disabledAt: null,
     };
-    const updatedProfile = { id: user.id, email: user.email, name: "Ada Byron" };
+    const updatedProfile = {
+      id: user.id,
+      email: user.email,
+      name: "Ada Byron",
+      platformRole: "USER" as const,
+    };
     const authRepository = createAuthRepositoryStub({
       findUserById: vi.fn().mockResolvedValue(user),
       updateUserName: vi.fn().mockResolvedValue(updatedProfile),
@@ -699,6 +705,7 @@ describe("auth service", () => {
       id: user.id,
       email: user.email,
       name: user.name,
+      platformRole: "USER",
     });
     await expect(service.updateProfile(user.id, { name: "Ada Byron" })).resolves.toEqual(
       updatedProfile,
