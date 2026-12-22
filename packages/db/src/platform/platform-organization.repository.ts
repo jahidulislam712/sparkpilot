@@ -15,6 +15,18 @@ export interface PlatformOrganizationRepository {
     organizationId: string,
     actorId: string,
   ): Promise<AdminOrganizationResource | null>;
+  suspendOrganizationByPlatformAdmin(
+    organizationId: string,
+    actorId: string,
+  ): Promise<AdminOrganizationResource | null>;
+  unsuspendOrganizationByPlatformAdmin(
+    organizationId: string,
+    actorId: string,
+  ): Promise<AdminOrganizationResource | null>;
+  purgeOrganizationByPlatformAdmin(
+    organizationId: string,
+    actorId: string,
+  ): Promise<"purged" | "not_found" | "not_deleted">;
 }
 
 export function createPlatformOrganizationRepository(
@@ -165,7 +177,7 @@ export function createPlatformOrganizationRepository(
         id: organization.id,
         name: organization.name,
         slug: organization.slug,
-        status: organization.status,
+        status: "ACTIVE",
         createdAt: organization.createdAt.toISOString(),
         updatedAt: organization.updatedAt.toISOString(),
         deletedAt: null,
@@ -204,6 +216,7 @@ export function createPlatformOrganizationRepository(
         await tx.orm.public.Organization.whereUnique({ id: organizationId }).update({
           deletedAt: null,
           purgeAfter: null,
+          status: "ACTIVE",
         });
         await tx.orm.public.AuditLog.create({
           organizationId,
@@ -225,6 +238,110 @@ export function createPlatformOrganizationRepository(
           updatedAt: organization.updatedAt.toISOString(),
           deletedAt: null,
         };
+      });
+    },
+
+    async suspendOrganizationByPlatformAdmin(organizationId, actorId) {
+      return db.transaction(async (tx) => {
+        const organization = await tx.orm.public.Organization.whereUnique({ id: organizationId })
+          .select("id", "name", "slug", "status", "createdAt", "updatedAt", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization || organization.deletedAt) {
+          return null;
+        }
+
+        if (organization.status !== "SUSPENDED") {
+          await tx.orm.public.Organization.whereUnique({ id: organizationId }).update({
+            status: "SUSPENDED",
+          });
+          await tx.orm.public.AuditLog.create({
+            organizationId,
+            actorId,
+            actorType: "platform_admin",
+            action: "organization.suspended",
+            targetType: "organization",
+            targetId: organizationId,
+            metadata: { suspendedBy: "platform_admin" },
+            ip: null,
+          });
+        }
+
+        return {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          status: "SUSPENDED",
+          createdAt: organization.createdAt.toISOString(),
+          updatedAt: organization.updatedAt.toISOString(),
+          deletedAt: null,
+        };
+      });
+    },
+
+    async unsuspendOrganizationByPlatformAdmin(organizationId, actorId) {
+      return db.transaction(async (tx) => {
+        const organization = await tx.orm.public.Organization.whereUnique({ id: organizationId })
+          .select("id", "name", "slug", "status", "createdAt", "updatedAt", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization || organization.deletedAt) {
+          return null;
+        }
+
+        if (organization.status !== "ACTIVE") {
+          await tx.orm.public.Organization.whereUnique({ id: organizationId }).update({
+            status: "ACTIVE",
+          });
+          await tx.orm.public.AuditLog.create({
+            organizationId,
+            actorId,
+            actorType: "platform_admin",
+            action: "organization.unsuspended",
+            targetType: "organization",
+            targetId: organizationId,
+            metadata: { unsuspendedBy: "platform_admin" },
+            ip: null,
+          });
+        }
+
+        return {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          status: "ACTIVE",
+          createdAt: organization.createdAt.toISOString(),
+          updatedAt: organization.updatedAt.toISOString(),
+          deletedAt: null,
+        };
+      });
+    },
+
+    async purgeOrganizationByPlatformAdmin(organizationId, actorId) {
+      return db.transaction(async (tx) => {
+        const organization = await tx.orm.public.Organization.whereUnique({ id: organizationId })
+          .select("id", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization) {
+          return "not_found";
+        }
+        if (!organization.deletedAt) {
+          return "not_deleted";
+        }
+
+        await tx.orm.public.AuditLog.create({
+          organizationId,
+          actorId,
+          actorType: "platform_admin",
+          action: "organization.purged",
+          targetType: "organization",
+          targetId: organizationId,
+          metadata: { purgedBy: "platform_admin" },
+          ip: null,
+        });
+        await tx.orm.public.Organization.whereUnique({ id: organizationId }).delete();
+        return "purged";
       });
     },
   };

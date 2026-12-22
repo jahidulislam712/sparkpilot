@@ -207,7 +207,7 @@ Goal: empty workspace every later chunk plugs into.
 **Done:** invites, role changes, bot deletes are logged.
 
 ### P5-07 Organization soft delete and restore
-- [ ] `DELETE /orgs/:orgId` sets `deletedAt` + `purgeAfter`; hidden from all reads; restore endpoint (platform admin or owner within the window)
+- [x] `DELETE /orgs/:orgId` sets `deletedAt` + `purgeAfter`; hidden from all reads; restore endpoint (platform admin or owner within the window)
 **Test:** deleted org returns 404 to members.
 
 ### P5-08 Tenant isolation test suite
@@ -226,7 +226,7 @@ Goal: empty workspace every later chunk plugs into.
 - [x] `GET /admin/orgs` (search, status, paginate), `GET /admin/orgs/:id` (members, plan, usage, jobs count)
 
 ### P6-03 Suspend, restore, purge
-- [ ] Suspend/unsuspend org; restore soft-deleted org; manual purge with confirmation
+- [x] Suspend/unsuspend org; restore soft-deleted org; manual purge with confirmation
 **Test:** suspended org's members and widget are blocked.
 
 ### P6-04 Users (admin API)

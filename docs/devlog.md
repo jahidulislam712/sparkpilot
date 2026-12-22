@@ -250,3 +250,8 @@
 
 - Confirm unknown organizations with a successful fresh membership fetch; failed checks offer retry within the dashboard shell.
 - Preserve the first section on organization switches and remember direct visits to confirmed organizations.
+
+## P6-03: Organization suspend, restore, and purge
+
+- Added platform-admin suspend and unsuspend operations with transactional audit logs.
+- Added confirmed hard purge for soft-deleted organizations; member and widget access remains blocked for suspended organizations.

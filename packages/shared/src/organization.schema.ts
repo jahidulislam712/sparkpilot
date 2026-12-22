@@ -77,6 +77,14 @@ export const adminOrganizationQuerySchema = paginationSchema.extend({
 
 export type AdminOrganizationQuery = z.output<typeof adminOrganizationQuerySchema>;
 
+export const adminOrganizationPurgeSchema = z
+  .object({
+    confirmation: z.literal("PURGE"),
+  })
+  .strict();
+
+export type AdminOrganizationPurgeInput = z.output<typeof adminOrganizationPurgeSchema>;
+
 export interface AdminOrganizationResource {
   id: string;
   name: string;
