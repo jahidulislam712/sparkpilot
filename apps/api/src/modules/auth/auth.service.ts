@@ -94,7 +94,7 @@ function hashPasswordResetToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function requireActiveUser(user: UserWithPasswordHash | null): UserWithPasswordHash {
+function requireActiveUser<T extends UserWithPasswordHash>(user: T | null): T {
   if (!user) {
     throw new AppError(
       401,
@@ -111,8 +111,13 @@ function requireActiveUser(user: UserWithPasswordHash | null): UserWithPasswordH
   return user;
 }
 
-function authProfile(user: { id: string; email: string; name: string }): AuthProfile {
-  return { id: user.id, email: user.email, name: user.name };
+function authProfile(user: {
+  id: string;
+  email: string;
+  name: string;
+  platformRole: AuthProfile["platformRole"];
+}): AuthProfile {
+  return { id: user.id, email: user.email, name: user.name, platformRole: user.platformRole };
 }
 
 function createRefreshTokenCredentials(refreshTokenDays: number): RefreshTokenCredentials {
@@ -135,12 +140,13 @@ export function createAuthService({
   webAppUrl,
 }: AuthServiceDeps): AuthService {
   const createSessionForUser = async (user: AuthUser): Promise<AuthLoginResult> => {
-    const { token, expiresIn } = await createAccessToken(user.id, accessToken);
+    const familyId = randomUUID();
+    const { token, expiresIn } = await createAccessToken(user.id, familyId, accessToken);
     const refreshToken = createRefreshTokenCredentials(refreshTokenDays);
     if (
       !(await authRepository.createLoginSession({
         userId: user.id,
-        familyId: randomUUID(),
+        familyId,
         tokenHash: refreshToken.tokenHash,
         expiresAt: refreshToken.expiresAt,
       }))
@@ -237,7 +243,11 @@ export function createAuthService({
         throw new AppError(401, "INVALID_REFRESH_TOKEN", "Refresh token is invalid or expired");
       }
 
-      const { token, expiresIn } = await createAccessToken(rotation.userId, accessToken);
+      const { token, expiresIn } = await createAccessToken(
+        rotation.userId,
+        rotation.familyId,
+        accessToken,
+      );
       return {
         accessToken: token,
         tokenType: "Bearer",

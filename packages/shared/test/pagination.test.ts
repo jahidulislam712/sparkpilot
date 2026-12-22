@@ -52,7 +52,7 @@ describe("registerSchema", () => {
       registerSchema.parse({
         email: "user@example.com",
         name: "Ada",
-        password: "short",
+        password: "12345678901",
         organizationName: "Acme",
       }),
     ).toThrow();

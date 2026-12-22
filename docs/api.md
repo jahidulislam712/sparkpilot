@@ -1,5 +1,25 @@
 # API pagination and filtering
 
+## Rate limits and proxy configuration
+
+The global per-IP limit uses `RATE_LIMIT_POINTS` requests per `RATE_LIMIT_DURATION_SECONDS`; health checks are exempt.
+Each auth bucket allows `AUTH_RATE_LIMIT_POINTS` requests per `AUTH_RATE_LIMIT_DURATION_SECONDS`.
+
+| Routes                                                                                                                                  | Strict per-IP bucket                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `POST /api/v1/auth/register`                                                                                                            | Registration                                         |
+| `POST /api/v1/auth/login`                                                                                                               | Login                                                |
+| `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/resend-verification`                                                            | Email actions, shared                                |
+| `POST /api/v1/auth/reset-password`, `POST /api/v1/auth/verify-email`                                                                    | Token actions, shared                                |
+| `POST /api/v1/auth/change-password`                                                                                                     | Password change                                      |
+| `GET /api/v1/auth/me`, `PATCH /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` | Global limit only                                    |
+| `POST /api/v1/orgs/invitations/preview`, `POST /api/v1/orgs/invitations/accept-with-signup`                                             | Separate invitation bucket, same auth limit settings |
+
+`GET /api/v1/auth/me` and `PATCH /api/v1/auth/me` include `platformRole`. The web uses it only for navigation; `/admin/*` authorization is always enforced by the API database guard.
+
+Set `TRUST_PROXY_HOPS` to the exact number of trusted reverse-proxy hops; default is `0`.
+Leave it at `0` unless requests pass through a trusted proxy, or clients could spoof forwarded IP headers.
+
 List endpoints use `paginationSchema` and `paginate` from `@sparkpilot/shared`.
 No list endpoints exist yet; apply this contract when adding one.
 
@@ -32,6 +52,34 @@ The helper trims the extra row and returns a next cursor only when another page 
 Both modes return `{ data, pagination }`.
 Page metadata includes `page`, `limit`, `total`, `totalPages`, `hasNextPage`, and `hasPreviousPage`.
 Cursor metadata includes `limit`, `cursor`, `nextCursor`, and `hasMore`.
+
+## Error responses
+
+Errors use RFC 9457 `application/problem+json` responses with SparkPilot extension fields:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Request validation failed",
+  "code": "VALIDATION_ERROR",
+  "requestId": "request-id",
+  "details": [{ "field": "email", "message": "Invalid email" }]
+}
+```
+
+`status` matches the HTTP status. `detail` describes the error; `code` is stable for client handling.
+`details` contains validation or domain-specific data, or `null`. `requestId` matches the `X-Request-Id` response header.
+Clients must not expect the legacy `{ "error": { "message": ... } }` envelope.
+Unexpected server errors expose a generic `detail` in production and never include stack traces.
+
+## Access-token sessions
+
+Access tokens carry the refresh-session family ID in `sid`. Logout, logout-all, password changes, and password resets revoke affected families immediately.
+`401 SESSION_REVOKED` means the session is missing, revoked, expired, disabled, or owned by another user.
+Tokens without `sid`, invalid tokens, and expired tokens return `401 INVALID_ACCESS_TOKEN`.
+Keep production `ACCESS_TOKEN_TTL_MINUTES` near 15 minutes; do not extend it to replace refresh-token rotation.
 
 ## Registration
 
@@ -85,3 +133,39 @@ Errors:
 
 `GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination.
 Owners and admins can list tenant-sensitive actions such as invitation creation/revocation/acceptance and member role/removal changes.
+
+## Platform organization administration
+
+`GET /api/v1/admin/orgs` requires an active platform administrator and supports search, status, sort, and page or cursor pagination.
+`GET /api/v1/admin/orgs/:id` requires an active platform administrator and returns organization members, subscription plan, usage records, and processing job count.
+Unknown or soft-deleted organizations return `404 ORGANIZATION_NOT_FOUND`.
+`POST /api/v1/admin/orgs/:id/restore` requires a platform administrator and restores a deleted organization.
+`POST /api/v1/admin/orgs/:id/suspend` and `POST /api/v1/admin/orgs/:id/unsuspend` change organization status and block member and widget access while suspended.
+`DELETE /api/v1/admin/orgs/:id/purge` requires `{ "confirmation": "PURGE" }`. The organization must be soft-deleted first.
+
+## Platform user administration
+
+`GET /api/v1/admin/users` requires an active platform administrator and supports search, enabled/disabled filtering, sort, and page or cursor pagination.
+`POST /api/v1/admin/users/:id/disable` disables the account and revokes active refresh tokens. Platform administrator accounts are protected.
+`POST /api/v1/admin/users/:id/enable` restores account access. `POST /api/v1/admin/users/:id/logout` revokes all refresh tokens for a normal user.
+Unknown users return `404 USER_NOT_FOUND`. Protected platform administrator account changes return `409 PLATFORM_ADMIN_ACCOUNT_PROTECTED`.
+
+## Platform audit and processing jobs
+
+`GET /api/v1/admin/audit-logs` requires an active platform administrator and supports page or cursor pagination.
+Optional filters are `organizationId`, `actorType`, and `action`.
+`GET /api/v1/admin/jobs` requires an active platform administrator and supports page or cursor pagination.
+Optional filters are `status`, `organizationId`, and `type`.
+
+## Organization soft delete
+
+`DELETE /api/v1/orgs/:orgId` requires `ORGANIZATION_DELETE` and soft-deletes the organization for 30 days. Deleted organizations are hidden from member reads.
+`POST /api/v1/orgs/:orgId/restore` allows an owner to restore within the 30-day window. It returns `410 ORGANIZATION_RESTORE_WINDOW_EXPIRED` after that window.
+
+## Organization members and invitations
+
+Tenant members require `MEMBERS_READ`; invitation creation and revocation require `MEMBERS_INVITE`; role changes require `MEMBERS_CHANGE_ROLE`; removals require `MEMBERS_REMOVE`.
+`GET /api/v1/orgs/:orgId/members` lists direct members. `PATCH /api/v1/orgs/:orgId/members/:memberId` accepts `{ "role": "OWNER" | "ADMIN" | "AGENT" | "VIEWER" }`.
+`DELETE /api/v1/orgs/:orgId/members/:memberId` returns `204`. `GET /api/v1/orgs/:orgId/invitations` lists pending invitations.
+`POST /api/v1/orgs/:orgId/invitations` accepts `{ "email": "...", "role": "ADMIN" | "AGENT" | "VIEWER" }` and returns `201`.
+`DELETE /api/v1/orgs/:orgId/invitations/:invitationId` returns the revoked invitation.

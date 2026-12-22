@@ -1,3 +1,5 @@
+import type { PlatformRole } from "@sparkpilot/shared";
+
 import type { DatabaseClient } from "../../prisma/db.js";
 
 export interface RegisterAccountInput {
@@ -21,10 +23,18 @@ export interface UserWithPasswordHash {
   disabledAt: Date | null;
 }
 
+export interface AuthSessionRepository {
+  findActiveSessionByFamilyId(familyId: string): Promise<{
+    userId: string;
+    disabledAt: Date | null;
+  } | null>;
+}
+
 export interface AuthUserProfile {
   id: string;
   email: string;
   name: string;
+  platformRole: PlatformRole;
 }
 
 export interface UpdatePasswordHashInput {
@@ -66,7 +76,7 @@ export interface ConsumePasswordResetTokenInput {
 }
 
 export type RefreshTokenRotationResult =
-  | { status: "rotated"; userId: string }
+  | { status: "rotated"; userId: string; familyId: string }
   | { status: "reused" }
   | { status: "expired" }
   | { status: "invalid" }
@@ -131,7 +141,7 @@ function isDuplicateEmailError(error: unknown): boolean {
 export interface AuthRepository {
   register(input: RegisterAccountInput): Promise<RegisteredAccount>;
   findUserByEmail(email: string): Promise<UserWithPasswordHash | null>;
-  findUserById(userId: string): Promise<UserWithPasswordHash | null>;
+  findUserById(userId: string): Promise<(UserWithPasswordHash & AuthUserProfile) | null>;
   updateUserName(userId: string, name: string): Promise<AuthUserProfile | null>;
   updatePasswordHashIfUnchanged(input: UpdatePasswordHashInput): Promise<boolean>;
   createLoginSession(input: CreateLoginSessionInput): Promise<boolean>;
@@ -144,7 +154,9 @@ export interface AuthRepository {
   consumeEmailVerificationToken(tokenHash: string): Promise<void>;
 }
 
-export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
+export const createAuthRepository = (
+  db: DatabaseClient,
+): AuthRepository & AuthSessionRepository => {
   return {
     // user registration
     async register(input) {
@@ -187,16 +199,44 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
 
     async findUserById(userId) {
       const user = await db.orm.public.User.whereUnique({ id: userId })
-        .select("id", "email", "name", "passwordHash", "emailVerifiedAt", "disabledAt")
+        .select(
+          "id",
+          "email",
+          "name",
+          "platformRole",
+          "passwordHash",
+          "emailVerifiedAt",
+          "disabledAt",
+        )
         .first();
 
       return user ?? null;
     },
 
+    async findActiveSessionByFamilyId(familyId) {
+      const session = await db.orm.public.RefreshToken.where({
+        familyId,
+        revokedAt: null,
+      })
+        .where((token) => token.expiresAt.gt(new Date()))
+        .select("userId")
+        .include("user", (user) => user.select("disabledAt"))
+        .first();
+
+      if (!session || !session.user) {
+        return null;
+      }
+
+      return {
+        userId: session.userId,
+        disabledAt: session.user.disabledAt,
+      };
+    },
+
     async updateUserName(userId, name) {
       return db.transaction(async (tx) => {
         const user = await tx.orm.public.User.whereUnique({ id: userId })
-          .select("id", "email", "name")
+          .select("id", "email", "name", "platformRole")
           .forUpdate()
           .first();
 
@@ -305,7 +345,7 @@ export const createAuthRepository = (db: DatabaseClient): AuthRepository => {
           expiresAt: input.replacementExpiresAt,
         });
 
-        return { status: "rotated", userId: token.userId };
+        return { status: "rotated", userId: token.userId, familyId: token.familyId };
       });
     },
 

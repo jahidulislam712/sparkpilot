@@ -159,7 +159,7 @@ describe.skipIf(!databaseUrl)("password reset integration through Mailpit", () =
       .post("/api/v1/auth/reset-password")
       .send({ token, password: "another secure password" });
     expect(replayResponse.status).toBe(400);
-    expect(replayResponse.body.error.code).toBe("INVALID_PASSWORD_RESET_TOKEN");
+    expect(replayResponse.body.code).toBe("INVALID_PASSWORD_RESET_TOKEN");
     expect(
       await authRepository.rotateRefreshToken({
         tokenHash: refreshTokenHash,

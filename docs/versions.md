@@ -3,6 +3,7 @@
 | Package                         | Resolved version | Added for                                |
 | ------------------------------- | ---------------: | ---------------------------------------- |
 | Node.js                         |          24.15.0 | Supported runtime                        |
+| Alpine BusyBox packages (API)   |    >=1.37.0-r34 | Fix BusyBox security vulnerabilities in API runtime |
 | pnpm                            |           12.6.0 | Workspace package manager                |
 | turbo                           |          2.11.13 | Monorepo task runner                     |
 | TypeScript                      |            6.0.3 | Shared strict compiler configuration     |
@@ -48,3 +49,23 @@
 | Docker build-push               |            7.4.0 | Docker image build validation            |
 | docker/login-action             |            4.8.0 | GHCR authentication                      |
 | Trivy action                    |           0.36.0 | Container vulnerability scanning         |
+| shadcn/ui                       |           current | shadcn component conventions and theme |
+| Radix Dropdown Menu             |            2.2.4 | Accessible theme menu primitives |
+| Radix Slot                      |            1.5.3 | Polymorphic shadcn Button primitives |
+| class-variance-authority        |            0.7.1 | Typed component variants |
+| clsx                            |            2.1.1 | Conditional class composition |
+| tailwind-merge                  |            3.7.3 | Tailwind class conflict resolution |
+| Lucide React                    |            1.89.0 | Dashboard and navigation icons |
+| next-themes                     |            0.4.6 | System-aware dark mode |
+| Sonner                          |            2.0.8 | Toast notifications |
+| Vitest                          |            5.1.2 | Web utility unit tests |
+| TanStack Query                  |            5.108.7 | React server-state caching and mutations |
+| React Hook Form                 |           7.93.0 | Auth and dashboard form state |
+| @hookform/resolvers             |           7.0.12 | Zod schema validation for forms |
+| @playwright/test                |           1.65.2 | End-to-end browser tests |
+| @testing-library/react          |           16.3.3 | Auth page component tests |
+| @testing-library/jest-dom       |            8.0.0 | DOM matchers for Vitest |
+| @testing-library/user-event     |          14.6.15 | Simulated user interactions |
+| jsdom                           |           31.0.1 | Browser-like Vitest environment |
+| TanStack Table                  |            8.21.3 | Accessible client-side member sorting, filtering, and pagination |
+| Radix Dialog                    |            1.3.6 | Accessible organization invitation dialog |

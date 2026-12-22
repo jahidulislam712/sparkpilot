@@ -18,6 +18,8 @@ export interface OrganizationService {
   listMine(userId: string): Promise<OrganizationListResult>;
   get(organizationId: string): Promise<OrganizationResource>;
   update(organizationId: string, input: UpdateOrganizationInput): Promise<OrganizationResource>;
+  delete(organizationId: string, actorId: string): Promise<void>;
+  restore(organizationId: string, actorId: string): Promise<OrganizationResource>;
 }
 
 const MAX_BASE_LENGTH = 40;
@@ -91,6 +93,46 @@ export function createOrganizationService(repository: OrganizationRepository): O
         }
         throw error;
       }
+    },
+
+    async delete(organizationId, actorId) {
+      const result = await repository.softDeleteOrganization(organizationId, actorId);
+      if (result === "not_found") {
+        throw new AppError(404, "ORGANIZATION_NOT_FOUND", "Organization not found");
+      }
+      if (result === "not_owner") {
+        throw new AppError(
+          403,
+          "ORGANIZATION_DELETE_FORBIDDEN",
+          "Only an owner can delete this organization",
+        );
+      }
+    },
+
+    async restore(organizationId, actorId) {
+      const result = await repository.restoreOrganizationByOwner(organizationId, actorId);
+      if (result === "not_found") {
+        throw new AppError(404, "ORGANIZATION_NOT_FOUND", "Organization not found");
+      }
+      if (result === "not_owner") {
+        throw new AppError(
+          403,
+          "ORGANIZATION_RESTORE_FORBIDDEN",
+          "Only an owner can restore this organization",
+        );
+      }
+      if (result === "expired") {
+        throw new AppError(
+          410,
+          "ORGANIZATION_RESTORE_WINDOW_EXPIRED",
+          "The organization restore window has expired",
+        );
+      }
+      const organization = await repository.findActiveOrganization(organizationId);
+      if (!organization) {
+        throw new AppError(404, "ORGANIZATION_NOT_FOUND", "Organization not found");
+      }
+      return organization;
     },
   };
 }

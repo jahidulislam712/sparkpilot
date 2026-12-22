@@ -103,7 +103,7 @@ async function waitForInvitationToken(email: string): Promise<string> {
 }
 
 async function bearerToken(userId: string): Promise<string> {
-  return (await createAccessToken(userId, { secret, ttlMinutes: 15 })).token;
+  return (await createAccessToken(userId, `session-${userId}`, { secret, ttlMinutes: 15 })).token;
 }
 
 afterEach(removeCreatedRecords);
@@ -125,6 +125,12 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
     for (const user of [owner.user, invitee.user, revokedInvitee.user]) {
       await db.orm.public.User.whereUnique({ id: user.id }).update({
         emailVerifiedAt: new Date(),
+      });
+      await authRepository.createLoginSession({
+        userId: user.id,
+        familyId: `session-${user.id}`,
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       });
     }
 
@@ -153,6 +159,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       database: db,
       services: {
         auth: createAuthServiceStub(),
+        authRepository,
         organization: organizationService,
         invitation: invitationService,
         organizationAccessRepository: createOrganizationAccessRepository(db),
@@ -189,7 +196,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .set("Authorization", `Bearer ${wrongAccountToken}`)
       .send({ token });
     expect(wrongAccountAcceptance.status).toBe(403);
-    expect(wrongAccountAcceptance.body.error.code).toBe("INVITATION_EMAIL_MISMATCH");
+    expect(wrongAccountAcceptance.body.code).toBe("INVITATION_EMAIL_MISMATCH");
 
     const inviteeToken = await bearerToken(invitee.user.id);
     const accepted = await request(app)
@@ -215,7 +222,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .set("Authorization", `Bearer ${inviteeToken}`)
       .send({ token });
     expect(replay.status).toBe(400);
-    expect(replay.body.error.code).toBe("INVALID_INVITATION_TOKEN");
+    expect(replay.body.code).toBe("INVALID_INVITATION_TOKEN");
     expect(
       (
         await request(app)
@@ -239,7 +246,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .set("Authorization", `Bearer ${await bearerToken(revokedInvitee.user.id)}`)
       .send({ token: revokedToken });
     expect(revokedAcceptance.status).toBe(400);
-    expect(revokedAcceptance.body.error.code).toBe("INVALID_INVITATION_TOKEN");
+    expect(revokedAcceptance.body.code).toBe("INVALID_INVITATION_TOKEN");
     expect(
       (
         await request(app)

@@ -8,10 +8,11 @@ import {
   ExpiredEmailVerificationTokenError,
   UsedEmailVerificationTokenError,
   type AuthRepository,
+  type AuthSessionRepository,
   type RegisterAccountInput,
 } from "@sparkpilot/db";
 import { createApp } from "../../../src/app";
-import { createAccessToken } from "../../../src/modules/auth/access-token";
+import { createAccessToken, verifyAccessToken } from "../../../src/modules/auth/access-token";
 import { createAuthService, type AuthService } from "../../../src/modules/auth/auth.service";
 
 const database = createDatabaseClient(
@@ -34,6 +35,19 @@ const accessTokenConfig = {
 };
 const refreshTokenDays = 30;
 const webAppUrl = "https://app.example.test";
+
+function createTestSessionRepository(
+  session: { userId: string; disabledAt: Date | null } | null = {
+    userId: "user-1",
+    disabledAt: null,
+  },
+): AuthSessionRepository {
+  return {
+    findActiveSessionByFamilyId: vi.fn(async (familyId: string) =>
+      familyId === "session-1" ? session : null,
+    ),
+  };
+}
 
 function createTestAuthService(overrides: Partial<AuthService> = {}): AuthService {
   return {
@@ -138,7 +152,7 @@ describe("POST /api/v1/auth/register", () => {
     const response = await request(app).post("/api/v1/auth/register").send(validRequest);
 
     expect(response.status).toBe(409);
-    expect(response.body.error.code).toBe("EMAIL_ALREADY_REGISTERED");
+    expect(response.body.code).toBe("EMAIL_ALREADY_REGISTERED");
   });
 
   it("validates request fields before calling registration service", async () => {
@@ -162,7 +176,7 @@ describe("POST /api/v1/auth/register", () => {
       .send({ ...validRequest, password: "short" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(authService.register).not.toHaveBeenCalled();
   });
 
@@ -175,7 +189,7 @@ describe("POST /api/v1/auth/register", () => {
       .send({ ...validRequest, organizationName: "Analytical Engines" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(authService.register).not.toHaveBeenCalled();
   });
 });
@@ -254,7 +268,7 @@ describe("POST /api/v1/auth/verify-email", () => {
       .send({ token: "reused-verification-token" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VERIFICATION_TOKEN_INVALID");
+    expect(response.body.code).toBe("VERIFICATION_TOKEN_INVALID");
   });
 
   it("returns 410 for an expired verification token", async () => {
@@ -293,7 +307,7 @@ describe("POST /api/v1/auth/verify-email", () => {
       .send({ token: "expired-verification-token" });
 
     expect(response.status).toBe(410);
-    expect(response.body.error.code).toBe("VERIFICATION_TOKEN_EXPIRED");
+    expect(response.body.code).toBe("VERIFICATION_TOKEN_EXPIRED");
   });
 
   it("validates token presence before calling the service", async () => {
@@ -315,7 +329,7 @@ describe("POST /api/v1/auth/verify-email", () => {
     const response = await request(app).post("/api/v1/auth/verify-email").send({});
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(authService.verifyEmail).not.toHaveBeenCalled();
   });
 });
@@ -347,7 +361,7 @@ describe("POST /api/v1/auth/resend-verification", () => {
       .send({ email: "not-an-email" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(authService.resendVerification).not.toHaveBeenCalled();
   });
 });
@@ -394,7 +408,7 @@ describe("POST /api/v1/auth/login", () => {
       .send({ email: "ada@example.com", password: "wrong password" });
 
     expect(response.status).toBe(401);
-    expect(response.body.error.code).toBe("INVALID_CREDENTIALS");
+    expect(response.body.code).toBe("INVALID_CREDENTIALS");
     expect(authRepository.createLoginSession).not.toHaveBeenCalled();
   });
 
@@ -439,9 +453,9 @@ describe("POST /api/v1/auth/login", () => {
       .send({ email: "ada@example.com", password: "correct horse battery" });
 
     expect(response.status).toBe(403);
-    expect(response.body.error).toMatchObject({
+    expect(response.body).toMatchObject({
       code: "EMAIL_NOT_VERIFIED",
-      message: expect.stringContaining("Check your email"),
+      detail: expect.stringContaining("Check your email"),
     });
     expect(authRepository.createLoginSession).not.toHaveBeenCalled();
   });
@@ -508,7 +522,9 @@ describe("POST /api/v1/auth/refresh", () => {
       updatePasswordHashIfUnchanged: vi.fn(),
       findUserByEmail: vi.fn(),
       createLoginSession: vi.fn(),
-      rotateRefreshToken: vi.fn().mockResolvedValue({ status: "rotated", userId: "user-1" }),
+      rotateRefreshToken: vi
+        .fn()
+        .mockResolvedValue({ status: "rotated", userId: "user-1", familyId: "family-1" }),
       consumeEmailVerificationToken: vi.fn(),
       replaceEmailVerificationToken: vi.fn(),
       revokeRefreshTokenFamily: vi.fn(),
@@ -537,6 +553,9 @@ describe("POST /api/v1/auth/refresh", () => {
     expect(response.body.accessToken).toEqual(expect.any(String));
     expect(response.body).not.toHaveProperty("refreshToken");
     expect(response.headers["set-cookie"]?.[0]).toContain("HttpOnly");
+    await expect(
+      verifyAccessToken(response.body.accessToken, accessTokenConfig.secret),
+    ).resolves.toMatchObject({ userId: "user-1", sid: "family-1" });
     expect(authRepository.rotateRefreshToken).toHaveBeenCalledWith(
       expect.objectContaining({
         tokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -580,7 +599,7 @@ describe("POST /api/v1/auth/refresh", () => {
       .set("Cookie", "sparkpilot_refresh=already-used-token");
 
     expect(response.status).toBe(401);
-    expect(response.body.error.code).toBe("REFRESH_TOKEN_REUSED");
+    expect(response.body.code).toBe("REFRESH_TOKEN_REUSED");
   });
 
   it("rejects requests without a refresh cookie", async () => {
@@ -602,7 +621,7 @@ describe("POST /api/v1/auth/refresh", () => {
     const response = await request(app).post("/api/v1/auth/refresh");
 
     expect(response.status).toBe(401);
-    expect(response.body.error.code).toBe("INVALID_REFRESH_TOKEN");
+    expect(response.body.code).toBe("INVALID_REFRESH_TOKEN");
     expect(authService.refresh).not.toHaveBeenCalled();
   });
 });
@@ -737,7 +756,7 @@ describe("POST /api/v1/auth/forgot-password", () => {
       .send({ email: "not-an-email" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(authService.forgotPassword).not.toHaveBeenCalled();
   });
 });
@@ -775,7 +794,7 @@ describe("POST /api/v1/auth/reset-password", () => {
       const authService = createTestAuthService();
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
 
       const missing = await request(app).get("/api/v1/auth/me");
@@ -784,22 +803,88 @@ describe("POST /api/v1/auth/reset-password", () => {
         .set("Authorization", "Bearer invalid-access-token");
 
       expect(missing.status).toBe(401);
-      expect(missing.body.error.code).toBe("ACCESS_TOKEN_REQUIRED");
+      expect(missing.body.code).toBe("ACCESS_TOKEN_REQUIRED");
       expect(invalid.status).toBe(401);
-      expect(invalid.body.error.code).toBe("INVALID_ACCESS_TOKEN");
+      expect(invalid.body.code).toBe("INVALID_ACCESS_TOKEN");
       expect(authService.getProfile).not.toHaveBeenCalled();
     });
 
+    it("rejects revoked or disabled sessions before reaching the profile service", async () => {
+      const sessionCases = [
+        null,
+        { userId: "user-2", disabledAt: null },
+        { userId: "user-1", disabledAt: new Date() },
+      ];
+
+      for (const session of sessionCases) {
+        const authService = createTestAuthService();
+        const authRepository = createTestSessionRepository(session);
+        const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
+          database,
+          services: { auth: authService, authRepository },
+        });
+        const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
+
+        const response = await request(app)
+          .get("/api/v1/auth/me")
+          .set("Authorization", `Bearer ${token}`);
+
+        expect(response.status).toBe(401);
+        expect(response.body.code).toBe("SESSION_REVOKED");
+        expect(authRepository.findActiveSessionByFamilyId).toHaveBeenCalledOnce();
+        expect(authService.getProfile).not.toHaveBeenCalled();
+      }
+    });
+
+    it("rejects an unexpired access token immediately after its session is revoked", async () => {
+      let active = true;
+      const authService = createTestAuthService({
+        getProfile: vi.fn().mockResolvedValue({
+          id: "user-1",
+          email: "ada@example.com",
+          name: "Ada",
+        }),
+      });
+      const authRepository: AuthSessionRepository = {
+        findActiveSessionByFamilyId: vi.fn(async () =>
+          active ? { userId: "user-1", disabledAt: null } : null,
+        ),
+      };
+      const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
+        database,
+        services: { auth: authService, authRepository },
+      });
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
+
+      const beforeRevocation = await request(app)
+        .get("/api/v1/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+      active = false;
+      const afterRevocation = await request(app)
+        .get("/api/v1/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(beforeRevocation.status).toBe(200);
+      expect(afterRevocation.status).toBe(401);
+      expect(afterRevocation.body.code).toBe("SESSION_REVOKED");
+      expect(authRepository.findActiveSessionByFamilyId).toHaveBeenCalledTimes(2);
+    });
+
     it("returns the authenticated user's profile", async () => {
-      const profile = { id: "user-1", email: "ada@example.com", name: "Ada" };
+      const profile = {
+        id: "user-1",
+        email: "ada@example.com",
+        name: "Ada",
+        platformRole: "USER" as const,
+      };
       const authService = createTestAuthService({
         getProfile: vi.fn().mockResolvedValue(profile),
       });
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
-      const token = (await createAccessToken("user-1", accessTokenConfig)).token;
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
 
       const response = await request(app)
         .get("/api/v1/auth/me")
@@ -811,15 +896,20 @@ describe("POST /api/v1/auth/reset-password", () => {
     });
 
     it("validates and applies profile updates", async () => {
-      const profile = { id: "user-1", email: "ada@example.com", name: "Ada Byron" };
+      const profile = {
+        id: "user-1",
+        email: "ada@example.com",
+        name: "Ada Byron",
+        platformRole: "USER" as const,
+      };
       const authService = createTestAuthService({
         updateProfile: vi.fn().mockResolvedValue(profile),
       });
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
-      const token = (await createAccessToken("user-1", accessTokenConfig)).token;
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
 
       const response = await request(app)
         .patch("/api/v1/auth/me")
@@ -834,7 +924,7 @@ describe("POST /api/v1/auth/reset-password", () => {
       expect(response.body).toEqual(profile);
       expect(authService.updateProfile).toHaveBeenCalledWith("user-1", { name: "Ada Byron" });
       expect(invalid.status).toBe(400);
-      expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
+      expect(invalid.body.code).toBe("VALIDATION_ERROR");
     });
 
     it("validates and changes the authenticated user's password", async () => {
@@ -843,9 +933,9 @@ describe("POST /api/v1/auth/reset-password", () => {
       });
       const app = createApp({ JWT_SECRET: accessTokenConfig.secret }, undefined, {
         database,
-        services: { auth: authService },
+        services: { auth: authService, authRepository: createTestSessionRepository() },
       });
-      const token = (await createAccessToken("user-1", accessTokenConfig)).token;
+      const token = (await createAccessToken("user-1", "session-1", accessTokenConfig)).token;
 
       const response = await request(app)
         .post("/api/v1/auth/change-password")
@@ -862,7 +952,7 @@ describe("POST /api/v1/auth/reset-password", () => {
         newPassword: "new password",
       });
       expect(invalid.status).toBe(400);
-      expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
+      expect(invalid.body.code).toBe("VALIDATION_ERROR");
     });
   });
 
@@ -887,7 +977,7 @@ describe("POST /api/v1/auth/reset-password", () => {
       .send({ token: "", password: "short" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(authService.resetPassword).not.toHaveBeenCalled();
   });
 });

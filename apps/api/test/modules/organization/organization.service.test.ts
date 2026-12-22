@@ -18,6 +18,8 @@ function createRepositoryStub(
     listOrganizationsForUser: vi.fn().mockResolvedValue([]),
     findActiveOrganization: vi.fn().mockResolvedValue(null),
     updateOrganization: vi.fn().mockResolvedValue(null),
+    softDeleteOrganization: vi.fn().mockResolvedValue("deleted"),
+    restoreOrganizationByOwner: vi.fn().mockResolvedValue("restored"),
     ...overrides,
   };
 }
@@ -92,5 +94,35 @@ describe("organization service", () => {
         slug: "analytical-engines",
       }),
     );
+  });
+
+  it("maps organization delete and restore results", async () => {
+    const repository = createRepositoryStub({
+      softDeleteOrganization: vi.fn().mockResolvedValue("deleted"),
+      restoreOrganizationByOwner: vi.fn().mockResolvedValue("restored"),
+      findActiveOrganization: vi.fn().mockResolvedValue({
+        id: "org-1",
+        name: "Analytical Engines",
+        slug: "analytical-engines",
+      }),
+    });
+    const service = createOrganizationService(repository);
+
+    await expect(service.delete("org-1", "user-1")).resolves.toBeUndefined();
+    await expect(service.restore("org-1", "user-1")).resolves.toEqual({
+      id: "org-1",
+      name: "Analytical Engines",
+      slug: "analytical-engines",
+    });
+
+    const expired = createOrganizationService(
+      createRepositoryStub({
+        restoreOrganizationByOwner: vi.fn().mockResolvedValue("expired"),
+      }),
+    );
+    await expect(expired.restore("org-1", "user-1")).rejects.toMatchObject({
+      statusCode: 410,
+      code: "ORGANIZATION_RESTORE_WINDOW_EXPIRED",
+    });
   });
 });

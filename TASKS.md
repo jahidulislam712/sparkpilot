@@ -207,7 +207,7 @@ Goal: empty workspace every later chunk plugs into.
 **Done:** invites, role changes, bot deletes are logged.
 
 ### P5-07 Organization soft delete and restore
-- [ ] `DELETE /orgs/:orgId` sets `deletedAt` + `purgeAfter`; hidden from all reads; restore endpoint (platform admin or owner within the window)
+- [x] `DELETE /orgs/:orgId` sets `deletedAt` + `purgeAfter`; hidden from all reads; restore endpoint (platform admin or owner within the window)
 **Test:** deleted org returns 404 to members.
 
 ### P5-08 Tenant isolation test suite
@@ -223,48 +223,50 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** normal user gets 403.
 
 ### P6-02 Organizations (admin API)
-- [ ] `GET /admin/orgs` (search, status, paginate), `GET /admin/orgs/:id` (members, plan, usage, jobs count)
+- [x] `GET /admin/orgs` (search, status, paginate), `GET /admin/orgs/:id` (members, plan, usage, jobs count)
 
 ### P6-03 Suspend, restore, purge
-- [ ] Suspend/unsuspend org; restore soft-deleted org; manual purge with confirmation
+- [x] Suspend/unsuspend org; restore soft-deleted org; manual purge with confirmation
 **Test:** suspended org's members and widget are blocked.
 
 ### P6-04 Users (admin API)
-- [ ] List/search users, disable/enable (`disabledAt`), force logout (revoke refresh tokens)
+- [x] List/search users, disable/enable (`disabledAt`), force logout (revoke refresh tokens)
 
 ### P6-05 Plan override
 - [ ] Admin can grant a complimentary plan or limit override for an org (stored on org, respected by entitlements later)
 
 ### P6-06 Admin audit and jobs views (API)
-- [ ] `GET /admin/audit-logs`, `GET /admin/jobs` (`ProcessingJob`, filter by status)
+- [x] `GET /admin/audit-logs`, `GET /admin/jobs` (`ProcessingJob`, filter by status)
 
 ---
 
 # PHASE 7: Dashboard foundation
 
 ### P7-01 App shell
-- [ ] shadcn/ui, dark mode, toasts; layouts: marketing, auth, dashboard (sidebar, topbar)
+- [x] shadcn/ui, dark mode, toasts; layouts: marketing, auth, dashboard (sidebar, topbar)
 
 ### P7-02 API client and TanStack Query
-- [ ] Typed `apiFetch` (credentials, error normalization, single-flight refresh on 401), query-key factory, default stale times, global error toast
-**Test:** MSW test for 401 → refresh → retry.
+- [x] Typed `apiFetch` (credentials, error normalization, single-flight refresh on 401), query-key factory, default stale times, global error toast
+**Test:** Vitest mocked-fetch test for 401 → refresh → retry.
 
 ### P7-03 Auth pages
-- [ ] Register, login, verify-email, forgot/reset (React Hook Form + Zod)
+- [x] Register, login, verify-email, forgot/reset (React Hook Form + Zod)
 **Test:** Playwright register→verify→login.
 
 ### P7-04 Route protection and session
-- [ ] Next middleware cookie check + server-side session in dashboard layout; `useSession`
+- [x] `proxy.ts` (Next 16's name for middleware) and the dashboard layout redirect to `/login?next=...` when the `sparkpilot_session` marker cookie is missing (optimistic check only; the API validates the session); marker is set on login and refresh and cleared on session end; `useSession` (backed by `/auth/me`) and sign-out (`POST /auth/logout`, clear marker, query cache and stored org, redirect to `/login`)
 
 ### P7-05 Organization context and `<Can>`
-- [ ] Org switcher, `useOrg`, `<Can permission>` using the shared matrix
-**Done:** VIEWER sees no write actions; API still rejects forged calls.
+- [x] Active organization comes from the URL (`/dashboard/[orgId]/...`) and is verified against the user's memberships (unknown id → 404 inside the dashboard shell); `/dashboard` redirects to the last-used org, else the first membership, else the empty/onboarding state; localStorage holds only the last-used org
+- [x] Org switcher (keeps the first sub-path after the org id), `useOrg`, `<Can permission>` / `useCan` using the shared role→permission matrix; unknown role denies by default
+- [x] Tenant query keys include the `orgId`, so switching organizations never shows another org's cached data
+**Done:** VIEWER sees no write actions; an API test shows a VIEWER token gets 403 on a write endpoint (forged call); unknown org id shows 404; a failed membership fetch shows an error with Retry, not a 404.
 
 ### P7-06 Members UI
-- [ ] TanStack Table (sort, filter, paginate), invite dialog, change role, remove
+- [x] TanStack Table (sort, filter, paginate), invite dialog, change role, remove
 
 ### P7-07 Platform admin UI
-- [ ] `/admin`: orgs table + detail, suspend/restore, users, audit log, jobs; reachable only by `PLATFORM_ADMIN`
+- [x] `/admin`: orgs table + detail, suspend/restore, users, audit log, jobs; reachable only by `PLATFORM_ADMIN`
 
 ---
 

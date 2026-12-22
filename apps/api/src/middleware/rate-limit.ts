@@ -1,5 +1,8 @@
 import { RateLimiterMemory, RateLimiterRes } from "rate-limiter-flexible";
 import type { RequestHandler } from "express";
+import { AppError } from "../errors/AppError.js";
+
+export type AuthRateLimitFactory = () => RequestHandler;
 
 export function createRateLimitMiddleware(points: number, duration: number): RequestHandler {
   const limiter = new RateLimiterMemory({ points, duration });
@@ -29,13 +32,7 @@ export function createRateLimitMiddleware(points: number, duration: number): Req
         response.setHeader("RateLimit-Remaining", 0);
         response.setHeader("RateLimit-Reset", retryAfter);
         response.setHeader("Retry-After", retryAfter);
-        response.status(429).json({
-          error: {
-            code: "RATE_LIMIT_EXCEEDED",
-            message: "Too many requests",
-            details: null,
-          },
-        });
+        next(new AppError(429, "RATE_LIMIT_EXCEEDED", "Too many requests"));
       },
     );
   };

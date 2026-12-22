@@ -1,4 +1,8 @@
-import { createDatabaseClient, type OrganizationAccessRepository } from "@sparkpilot/db";
+import {
+  createDatabaseClient,
+  type AuthSessionRepository,
+  type OrganizationAccessRepository,
+} from "@sparkpilot/db";
 import { MemberRole, Permission } from "@sparkpilot/shared";
 import request from "supertest";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -46,11 +50,19 @@ function createApplication(role: MemberRole = MemberRole.OWNER) {
   const accessRepository = {
     findActiveOrganizationAccess,
   } satisfies OrganizationAccessRepository;
+  const authSessionRepository = {
+    findActiveSessionByFamilyId: vi.fn(async (familyId: string) => {
+      const userId = familyId.replace(/^session-/, "");
+      return familyId.startsWith("session-") ? { userId, disabledAt: null } : null;
+    }),
+  } satisfies AuthSessionRepository;
   const organizationService: OrganizationService = {
     create: vi.fn().mockResolvedValue(organization),
     listMine: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     get: vi.fn().mockResolvedValue(organization),
     update: vi.fn().mockResolvedValue(organization),
+    delete: vi.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(organization),
   };
   const invitationService: InvitationService = {
     create: vi.fn(),
@@ -61,7 +73,7 @@ function createApplication(role: MemberRole = MemberRole.OWNER) {
     acceptWithSignup: vi.fn(),
   };
   const guards = {
-    authenticate: createAuthenticate(secret),
+    authenticate: createAuthenticate(secret, authSessionRepository),
     loadOrganization: createLoadOrg(accessRepository),
     requirePermission,
   };
@@ -87,7 +99,7 @@ function createApplication(role: MemberRole = MemberRole.OWNER) {
 }
 
 async function bearerToken(userId = "user-1"): Promise<string> {
-  return (await createAccessToken(userId, { secret, ttlMinutes: 15 })).token;
+  return (await createAccessToken(userId, `session-${userId}`, { secret, ttlMinutes: 15 })).token;
 }
 
 afterAll(() => database.close());
@@ -115,7 +127,7 @@ describe("organization module guards", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(response.status).toBe(404);
-    expect(response.body.error.code).toBe("ORGANIZATION_NOT_FOUND");
+    expect(response.body.code).toBe("ORGANIZATION_NOT_FOUND");
     expect(findActiveOrganizationAccess).toHaveBeenCalledWith("user-2", organization.id);
     expect(organizationService.get).not.toHaveBeenCalled();
   });
@@ -130,7 +142,7 @@ describe("organization module guards", () => {
       .send({ name: "Unauthorized" });
 
     expect(response.status).toBe(403);
-    expect(response.body.error.code).toBe("PERMISSION_DENIED");
+    expect(response.body.code).toBe("PERMISSION_DENIED");
     expect(organizationService.update).not.toHaveBeenCalled();
   });
 

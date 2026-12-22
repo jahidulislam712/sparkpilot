@@ -1,5 +1,46 @@
 # Development log
 
+## P1-02: API image security
+
+- Require Alpine BusyBox runtime packages at version `1.37.0-r34` or newer.
+- Preserve the existing Alpine package upgrade and non-root runtime.
+
+## P7-07: Auth profile typing
+
+- Preserved repository user fields through the active-user guard.
+- Kept profile role mapping and account checks unchanged.
+
+## P7-07: Platform admin mutation typing
+
+- Fixed user-action mutation return type for account updates and logout.
+- Preserved existing action results, error handling, and query invalidation.
+
+## P7-07: Platform admin UI
+
+- Added `/admin` organization, user, audit-log, and processing-job views restricted to `PLATFORM_ADMIN`.
+- Added typed platform admin API helpers and profile role exposure for the web access gate.
+- Separated global platform query keys from tenant keys and preserved prefix invalidation.
+
+## P7-06: Members UI
+
+- Added an organization members table with filtering, sorting, pagination, role changes, removal, and pending invitations.
+- Added a validated invite dialog and TanStack Query mutation refreshes for member and invitation changes.
+
+## P6-06: Admin audit and jobs views
+
+- Added platform-admin audit-log and processing-job list endpoints with status and organization filters.
+- Added shared observability contracts, pagination support, and focused service tests.
+
+## P6-04: Platform user admin API
+
+- Added platform-admin user search and pagination, account disable/enable, and force logout routes.
+- Disable and logout mutations revoke refresh tokens and write platform-admin audit records in the same transaction.
+
+## P6-02: Platform organization admin API
+
+- Added platform-admin organization list and detail endpoints with search, status filtering, pagination, members, plan, usage, and job counts.
+- Added shared organization contracts and focused service tests for list pagination and unknown organizations.
+
 ## P0-01: Monorepo skeleton
 
 - Added pnpm workspaces, Turborepo tasks, Node 24 pinning, and shared workspace configuration.
@@ -49,6 +90,17 @@
 - Compiled config and shared workspace packages before building the API runtime image.
 - Added API image smoke coverage to CI and supplied required runtime variables to deploy smoke tests.
 
+## P7-01: App shell
+
+- Added shadcn-style UI primitives, system-aware dark mode, theme controls, and Sonner toasts.
+- Added marketing, auth, and dashboard route shells with responsive sidebar and topbar layouts.
+
+## P7-02: API client and TanStack Query
+
+- Added typed credentialed API requests with normalized errors and single-flight 401 refresh.
+- Added TanStack Query provider, query-key factories, cache defaults, and global query/mutation error toasts.
+- Limited refresh to access-token failures; clear cached data and notify on session expiry.
+
 ## P3-01: API middleware chain
 
 - Split API startup configuration from app construction and added HTTP shutdown handling.
@@ -57,7 +109,7 @@
 ## P3-02: Errors and validation
 
 - Added typed AppError handling, JSON 404 responses, and Zod request validation.
-- Added consistent error envelopes and safe malformed JSON or payload limit responses.
+- Added RFC 9457 problem details and safe malformed JSON or payload limit responses.
 
 ## P3-03: Health and readiness
 
@@ -164,6 +216,11 @@
 - Recorded invitation and member role/removal sensitive actions through the shared audit service.
 - Added audit unit, HTTP, and PostgreSQL repository coverage.
 
+## P5-07: Organization soft delete and restore
+
+- Added owner-only 30-day organization soft deletion and owner/platform-admin restore endpoints.
+- Logged delete and restore actions transactionally and hid deleted organizations from tenant reads.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.
@@ -174,3 +231,63 @@
 
 - Added platform-role middleware that rejects missing, disabled, or non-admin users with 403.
 - Serialized first-admin bootstrap with a transaction advisory lock; require verified, enabled users and write system audit records.
+
+## Web auth review fixes
+
+- Verify-email reads tokens from the URL fragment only via a StrictMode-safe ref, with distinct expired/invalid/other failure copy and no manual token form.
+- Auth mutations that render their own errors use `meta: { silent: true }`; resend buttons enforce a visible 60s cooldown and map 429 to a clear message.
+- Exported `PASSWORD_MIN_LENGTH` (12) from `@sparkpilot/shared`, catalogued Zod for web/shared, and added component coverage for fragment tokens, failure texts, and cooldown.
+
+## Web auth hardening follow-ups
+
+- Verify-email uses a `startedRef` guard so StrictMode double effects send one verify request and clears to pathname only.
+- Refresh failures clear the session only on 401/403; network and 5xx keep the cached access token.
+- `getSafeRedirectPath` parses `next` with the URL constructor and rejects open-redirect bypasses.
+
+## RFC 9457 error contract
+
+- API errors and rate-limit failures now use `application/problem+json`; API tests assert top-level problem fields.
+- Documented the problem response fields and updated the web client tests to use `detail` instead of legacy `message`.
+
+## Auth rate-limit placement
+
+- Applied auth limits inside their routes to avoid duplicate request counts.
+- Kept organization invitation endpoints on a dedicated limiter.
+
+## Auth rate limits and proxy trust
+
+- Split strict auth limits into independent register, login, email, token, and password buckets; exempted logout routes.
+- Exempted health checks from global limits and added validated `TRUST_PROXY_HOPS` configuration.
+
+## Access-token session revocation
+
+- Bound access tokens to refresh-token families and reject revoked, expired, mismatched, or disabled sessions in one repository lookup.
+- Kept refreshes in the same family and documented `SESSION_REVOKED` plus the production access-token lifetime.
+
+## P7-04: Route protection and session
+
+- Added a JS-set `sparkpilot_session` marker cookie (Path=/, SameSite=Lax); `proxy.ts` and the dashboard layout redirect to `/login?next=` when it is missing. The refresh cookie keeps Path=/api/v1/auth and is never read by Next.
+- Added `useSession` (`/auth/me`) with sign-out, and a session-expired handler in `QueryProvider` that clears the query cache and marker and redirects to login.
+- Browser API calls are same-origin: Next rewrites `/api/v1/*` to server-only `API_ORIGIN` (build-time, so pass it as a Docker build arg). Set `TRUST_PROXY_HOPS=1` on the API behind the rewrite so rate limits see client IPs.
+
+## P7-05: Organization context and `<Can>`
+
+- Added `OrgProvider`/`useOrg` (memberships from `GET /orgs`), an org switcher in the topbar, and `<Can>`/`useCan` backed by the shared `can()` matrix; unknown role denies by default.
+- The active organization is a stored preference, validated against the API's membership list on every load and cleared on sign-out; tenant query keys already include `orgId`, so switching never mixes cached data.
+- Dashboard navigation hides Members and Settings from roles without `members:read` / `organization:update`. Playwright proves a VIEWER sees no write navigation and that forged invite/update calls still return 403.
+
+## URL-based organization
+
+- Dashboard pages now live under `/dashboard/[orgId]/...`; `/dashboard` redirects to the last used organization (if still a member), else the first membership, else shows the onboarding state.
+- `OrgProvider` resolves the URL's `orgId` against `GET /orgs`; unknown ids render `notFound()` after confirming against a fresh list. `localStorage` keeps the last-used preference on switches and direct visits.
+- The switcher keeps the first section when changing organization, dropping resource paths. All tenant query keys start with `["org", orgId]`.
+
+## Organization route review fixes
+
+- Confirm unknown organizations with a successful fresh membership fetch; failed checks offer retry within the dashboard shell.
+- Preserve the first section on organization switches and remember direct visits to confirmed organizations.
+
+## P6-03: Organization suspend, restore, and purge
+
+- Added platform-admin suspend and unsuspend operations with transactional audit logs.
+- Added confirmed hard purge for soft-deleted organizations; member and widget access remains blocked for suspended organizations.

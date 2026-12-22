@@ -1,5 +1,21 @@
 import { z } from "zod";
 import { MemberRole, type MemberRole as MemberRoleType } from "./membership.schema.js";
+import { paginationSchema, type PaginatedResult } from "./pagination.js";
+
+export const OrgStatus = {
+  ACTIVE: "ACTIVE",
+  SUSPENDED: "SUSPENDED",
+} as const;
+
+export type OrgStatus = (typeof OrgStatus)[keyof typeof OrgStatus];
+
+export const PlanKey = {
+  FREE: "FREE",
+  PRO: "PRO",
+  BUSINESS: "BUSINESS",
+} as const;
+
+export type PlanKey = (typeof PlanKey)[keyof typeof PlanKey];
 
 export const organizationParamsSchema = z
   .object({
@@ -46,6 +62,72 @@ export interface OrganizationResource {
 export interface OrganizationMembershipResource extends OrganizationResource {
   role: MemberRoleType;
 }
+
+export const adminOrganizationParamsSchema = z
+  .object({
+    id: z.string().trim().min(1).max(128),
+  })
+  .loose();
+
+export type AdminOrganizationParams = z.output<typeof adminOrganizationParamsSchema>;
+
+export const adminOrganizationQuerySchema = paginationSchema.extend({
+  status: z.enum([OrgStatus.ACTIVE, OrgStatus.SUSPENDED]).optional(),
+});
+
+export type AdminOrganizationQuery = z.output<typeof adminOrganizationQuerySchema>;
+
+export const adminOrganizationPurgeSchema = z
+  .object({
+    confirmation: z.literal("PURGE"),
+  })
+  .strict();
+
+export type AdminOrganizationPurgeInput = z.output<typeof adminOrganizationPurgeSchema>;
+
+export interface AdminOrganizationResource {
+  id: string;
+  name: string;
+  slug: string;
+  status: OrgStatus;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface AdminOrganizationMemberResource {
+  userId: string;
+  email: string;
+  name: string;
+  role: MemberRoleType;
+  joinedAt: string;
+}
+
+export interface AdminOrganizationPlanResource {
+  plan: PlanKey;
+  status: string;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  trialEnd: string | null;
+  canceledAt: string | null;
+  endedAt: string | null;
+}
+
+export interface AdminOrganizationUsageResource {
+  metric: string;
+  count: string;
+  periodStart: string;
+}
+
+export interface AdminOrganizationDetailResource extends AdminOrganizationResource {
+  members: AdminOrganizationMemberResource[];
+  plan: AdminOrganizationPlanResource | null;
+  usage: AdminOrganizationUsageResource[];
+  jobsCount: number;
+}
+
+export type AdminOrganizationListResult = PaginatedResult<AdminOrganizationResource>;
 
 export const createOrganizationInvitationSchema = z
   .object({

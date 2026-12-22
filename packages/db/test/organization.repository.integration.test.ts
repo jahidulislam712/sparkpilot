@@ -112,5 +112,34 @@ describe.skipIf(!databaseUrl)("organization repository", () => {
     });
     await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toBeNull();
     await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([]);
+
+    await db.orm.public.Organization.whereUnique({ id: newOrganization.id }).update({
+      deletedAt: null,
+      purgeAfter: null,
+      status: "ACTIVE",
+    });
+    await expect(
+      repository.softDeleteOrganization(newOrganization.id, account.user.id),
+    ).resolves.toBe("deleted");
+    await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toBeNull();
+    await expect(repository.listOrganizationsForUser(account.user.id)).resolves.toEqual([]);
+    await expect(
+      repository.restoreOrganizationByOwner(newOrganization.id, account.user.id),
+    ).resolves.toBe("restored");
+    await expect(repository.findActiveOrganization(newOrganization.id)).resolves.toMatchObject({
+      id: newOrganization.id,
+      name: "Updated Organization",
+      slug: updatedSlug,
+    });
+
+    await expect(
+      repository.softDeleteOrganization(newOrganization.id, account.user.id),
+    ).resolves.toBe("deleted");
+    await db.orm.public.Organization.whereUnique({ id: newOrganization.id }).update({
+      purgeAfter: new Date(Date.now() - 60_000),
+    });
+    await expect(
+      repository.restoreOrganizationByOwner(newOrganization.id, account.user.id),
+    ).resolves.toBe("expired");
   });
 });

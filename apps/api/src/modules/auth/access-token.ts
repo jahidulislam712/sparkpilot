@@ -18,6 +18,7 @@ export interface AccessToken {
 
 export interface VerifiedAccessToken {
   userId: string;
+  sid: string;
 }
 
 function getSigningKey(secret: string | undefined): Uint8Array {
@@ -34,9 +35,10 @@ function getSigningKey(secret: string | undefined): Uint8Array {
 
 export async function createAccessToken(
   userId: string,
+  sid: string,
   config: AccessTokenConfig,
 ): Promise<AccessToken> {
-  const token = await new SignJWT({})
+  const token = await new SignJWT({ sid })
     .setProtectedHeader({ alg: ACCESS_TOKEN_ALGORITHM, typ: "JWT" })
     .setIssuer(ACCESS_TOKEN_ISSUER)
     .setAudience(ACCESS_TOKEN_AUDIENCE)
@@ -59,11 +61,11 @@ export async function verifyAccessToken(
       audience: ACCESS_TOKEN_AUDIENCE,
     });
 
-    if (!payload.sub) {
+    if (!payload.sub || typeof payload.sid !== "string" || payload.sid.length === 0) {
       throw new AppError(401, "INVALID_ACCESS_TOKEN", "Access token is invalid");
     }
 
-    return { userId: payload.sub };
+    return { userId: payload.sub, sid: payload.sid };
   } catch (error) {
     if (error instanceof errors.JOSEError) {
       throw new AppError(401, "INVALID_ACCESS_TOKEN", "Access token is invalid or expired");

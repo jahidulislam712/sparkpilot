@@ -128,7 +128,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
         replacementTokenHash,
         replacementExpiresAt: expiresAt,
       }),
-    ).toEqual({ status: "rotated", userId: account.user.id });
+    ).toEqual({ status: "rotated", userId: account.user.id, familyId });
 
     expect(
       await repository.rotateRefreshToken({
@@ -169,10 +169,6 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
         familyId: randomUUID(),
         tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
       },
-      {
-        familyId: randomUUID(),
-        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
-      },
     ];
     for (const session of sessions) {
       expect(
@@ -184,8 +180,31 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
       ).toBe(true);
     }
 
+    expect(await repository.findActiveSessionByFamilyId(sessions[0]!.familyId)).toEqual({
+      userId: account.user.id,
+      disabledAt: null,
+    });
     await repository.revokeRefreshTokenFamily(sessions[0]!.tokenHash);
     await repository.revokeAllRefreshTokens(sessions[1]!.tokenHash);
+
+    expect(await repository.findActiveSessionByFamilyId(sessions[0]!.familyId)).toBeNull();
+    expect(await repository.findActiveSessionByFamilyId(sessions[1]!.familyId)).toBeNull();
+
+    const freshSession = {
+      familyId: randomUUID(),
+      tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+    };
+    expect(
+      await repository.createLoginSession({
+        userId: account.user.id,
+        ...freshSession,
+        expiresAt,
+      }),
+    ).toBe(true);
+    expect(await repository.findActiveSessionByFamilyId(freshSession.familyId)).toEqual({
+      userId: account.user.id,
+      disabledAt: null,
+    });
 
     for (const session of sessions) {
       expect(
@@ -198,6 +217,34 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     }
   });
 
+  it("returns disabled-user state for an otherwise active session", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({
+      emailVerifiedAt: new Date(),
+    });
+    const familyId = randomUUID();
+    expect(
+      await repository.createLoginSession({
+        userId: account.user.id,
+        familyId,
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    ).toBe(true);
+
+    const disabledAt = new Date();
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({ disabledAt });
+
+    expect(await repository.findActiveSessionByFamilyId(familyId)).toEqual({
+      userId: account.user.id,
+      disabledAt,
+    });
+  });
+
   it("consumes password reset tokens atomically and revokes refresh sessions", async () => {
     const db = getTestDatabase();
     const input = createInput(randomUUID());
@@ -206,6 +253,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     const account = await repository.register(input);
     const tokenHash = createHash("sha256").update(randomUUID()).digest("hex");
     const refreshTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const familyId = randomUUID();
     const expiresAt = new Date(Date.now() + 60_000);
 
     expect(
@@ -221,7 +269,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     expect(
       await repository.createLoginSession({
         userId: account.user.id,
-        familyId: randomUUID(),
+        familyId,
         tokenHash: refreshTokenHash,
         expiresAt,
       }),
@@ -246,6 +294,7 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     expect(user?.passwordHash).toBe("updated-password-hash");
     expect(resetToken).toMatchObject({ type: "RESET_PASSWORD", usedAt: expect.any(Date) });
     expect(activeRefreshTokens).toHaveLength(0);
+    expect(await repository.findActiveSessionByFamilyId(familyId)).toBeNull();
     expect(
       await repository.rotateRefreshToken({
         tokenHash: refreshTokenHash,
@@ -378,14 +427,16 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
       id: account.user.id,
       email: input.email,
       name: "Updated Name",
+      platformRole: "USER",
     });
 
     const refreshTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const familyId = randomUUID();
     const expiresAt = new Date(Date.now() + 60_000);
     expect(
       await repository.createLoginSession({
         userId: account.user.id,
-        familyId: randomUUID(),
+        familyId,
         tokenHash: refreshTokenHash,
         expiresAt,
       }),
@@ -415,5 +466,6 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     }).all();
     expect(user?.passwordHash).toBe("updated-password-hash");
     expect(activeRefreshTokens).toHaveLength(0);
+    expect(await repository.findActiveSessionByFamilyId(familyId)).toBeNull();
   });
 });

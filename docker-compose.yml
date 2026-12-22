@@ -71,6 +71,8 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       network: host
+      args:
+        API_ORIGIN: http://api:3000
     ports:
       - "127.0.0.1:${FULL_WEB_PORT:-13001}:3000"
     depends_on:

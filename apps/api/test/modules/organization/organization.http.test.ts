@@ -1,4 +1,8 @@
-import { createDatabaseClient, type OrganizationAccessRepository } from "@sparkpilot/db";
+import {
+  createDatabaseClient,
+  type AuthSessionRepository,
+  type OrganizationAccessRepository,
+} from "@sparkpilot/db";
 import { MemberRole, type OrganizationResource } from "@sparkpilot/shared";
 import request from "supertest";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -47,12 +51,20 @@ function createApplication(role = MemberRole.OWNER) {
     }),
     get: vi.fn().mockResolvedValue(organization),
     update: vi.fn().mockResolvedValue({ ...organization, name: "Updated Organization" }),
+    delete: vi.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(organization),
   };
   const organizationAccessRepository = {
     findActiveOrganizationAccess: vi.fn(async (userId: string, organizationId: string) =>
       userId === "user-1" && organizationId === organization.id ? { organization, role } : null,
     ),
   } satisfies OrganizationAccessRepository;
+  const authSessionRepository = {
+    findActiveSessionByFamilyId: vi.fn(async (familyId: string) => {
+      const userId = familyId.replace(/^session-/, "");
+      return familyId.startsWith("session-") ? { userId, disabledAt: null } : null;
+    }),
+  } satisfies AuthSessionRepository;
   const invitation = {
     id: "invitation-1",
     email: "agent@example.test",
@@ -118,6 +130,7 @@ function createApplication(role = MemberRole.OWNER) {
       membership: membershipService,
       audit: auditService,
       organizationAccessRepository,
+      authRepository: authSessionRepository,
     },
   });
 
@@ -132,7 +145,7 @@ function createApplication(role = MemberRole.OWNER) {
 }
 
 async function bearerToken(userId = "user-1"): Promise<string> {
-  return (await createAccessToken(userId, { secret, ttlMinutes: 15 })).token;
+  return (await createAccessToken(userId, `session-${userId}`, { secret, ttlMinutes: 15 })).token;
 }
 
 afterAll(() => database.close());
@@ -153,7 +166,7 @@ describe("organization collection routes", () => {
     const response = await request(app).post("/api/v1/orgs/invitations/preview").send({});
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(invitationService.preview).not.toHaveBeenCalled();
   });
 
@@ -220,7 +233,7 @@ describe("organization collection routes", () => {
       .send({ name: "" });
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(organizationService.create).not.toHaveBeenCalled();
   });
 });
@@ -260,6 +273,33 @@ describe("tenant organization routes", () => {
     });
   });
 
+  it("soft-deletes an organization only for an owner and restores it within the window", async () => {
+    const owner = createApplication(MemberRole.OWNER);
+    const ownerToken = await bearerToken();
+    const deleted = await request(owner.app)
+      .delete(`/api/v1/orgs/${organization.id}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    const restored = await request(owner.app)
+      .post(`/api/v1/orgs/${organization.id}/restore`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+
+    expect(deleted.status).toBe(204);
+    expect(owner.organizationService.delete).toHaveBeenCalledWith(organization.id, "user-1");
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual(organization);
+    expect(owner.organizationService.restore).toHaveBeenCalledWith(organization.id, "user-1");
+
+    const admin = createApplication(MemberRole.ADMIN);
+    const adminToken = await bearerToken();
+    const denied = await request(admin.app)
+      .delete(`/api/v1/orgs/${organization.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe("PERMISSION_DENIED");
+    expect(admin.organizationService.delete).not.toHaveBeenCalled();
+  });
+
   it("rejects cross-organization requests and denies updates without permission", async () => {
     const nonMember = createApplication();
     const nonMemberToken = await bearerToken("user-2");
@@ -278,13 +318,13 @@ describe("tenant organization routes", () => {
       .send({ name: "Unauthorized" });
 
     expect(missingAccess.status).toBe(404);
-    expect(missingAccess.body.error.code).toBe("ORGANIZATION_NOT_FOUND");
+    expect(missingAccess.body.code).toBe("ORGANIZATION_NOT_FOUND");
     expect(missingRead.status).toBe(404);
-    expect(missingRead.body.error.code).toBe("ORGANIZATION_NOT_FOUND");
+    expect(missingRead.body.code).toBe("ORGANIZATION_NOT_FOUND");
     expect(nonMember.organizationService.update).not.toHaveBeenCalled();
     expect(nonMember.organizationService.get).not.toHaveBeenCalled();
     expect(deniedUpdate.status).toBe(403);
-    expect(deniedUpdate.body.error.code).toBe("PERMISSION_DENIED");
+    expect(deniedUpdate.body.code).toBe("PERMISSION_DENIED");
     expect(viewer.organizationService.update).not.toHaveBeenCalled();
   });
 
@@ -298,7 +338,7 @@ describe("tenant organization routes", () => {
       .send({});
 
     expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.code).toBe("VALIDATION_ERROR");
     expect(organizationService.update).not.toHaveBeenCalled();
   });
 
@@ -493,5 +533,43 @@ describe("tenant organization routes", () => {
     expect(agent.membershipService.changeRole).not.toHaveBeenCalled();
     expect(agent.membershipService.remove).not.toHaveBeenCalled();
     expect(agent.membershipService.list).not.toHaveBeenCalled();
+  });
+
+  it("rejects forged write calls from a VIEWER token on every tenant write endpoint", async () => {
+    const viewer = createApplication(MemberRole.VIEWER);
+    const token = await bearerToken();
+    const orgUrl = `/api/v1/orgs/${organization.id}`;
+    const forgedCalls = [
+      ["PATCH org", () => request(viewer.app).patch(orgUrl).send({ name: "Hijacked" })],
+      [
+        "POST invitation",
+        () =>
+          request(viewer.app).post(`${orgUrl}/invitations`).send({
+            email: "intruder@example.test",
+            role: MemberRole.ADMIN,
+          }),
+      ],
+      ["DELETE invitation", () => request(viewer.app).delete(`${orgUrl}/invitations/invitation-1`)],
+      [
+        "PATCH member role",
+        () =>
+          request(viewer.app).patch(`${orgUrl}/members/user-2`).send({ role: MemberRole.OWNER }),
+      ],
+      ["DELETE member", () => request(viewer.app).delete(`${orgUrl}/members/user-2`)],
+      ["DELETE organization", () => request(viewer.app).delete(orgUrl)],
+    ] as const;
+
+    for (const [label, send] of forgedCalls) {
+      const response = await send().set("Authorization", `Bearer ${token}`);
+
+      expect(response.status, label).toBe(403);
+      expect(response.body.code, label).toBe("PERMISSION_DENIED");
+    }
+
+    expect(viewer.organizationService.update).not.toHaveBeenCalled();
+    expect(viewer.invitationService.create).not.toHaveBeenCalled();
+    expect(viewer.invitationService.revoke).not.toHaveBeenCalled();
+    expect(viewer.membershipService.changeRole).not.toHaveBeenCalled();
+    expect(viewer.membershipService.remove).not.toHaveBeenCalled();
   });
 });

@@ -19,6 +19,7 @@ const envSchema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     API_HOST: z.string().default("127.0.0.1"),
     API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(0),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     RATE_LIMIT_POINTS: z.coerce.number().int().positive().default(100),
     RATE_LIMIT_DURATION_SECONDS: z.coerce.number().int().positive().default(60),
@@ -79,6 +80,7 @@ const envSchema = z
       })
       .default("http://localhost:3000"),
     NEXT_PUBLIC_API_URL: optionalUrl,
+    API_ORIGIN: optionalUrl,
     NEXT_PUBLIC_WIDGET_URL: optionalUrl,
   })
   .superRefine((value, context) => {
