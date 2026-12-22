@@ -1,5 +1,10 @@
 # Development log
 
+## P7-07: Auth profile typing
+
+- Preserved repository user fields through the active-user guard.
+- Kept profile role mapping and account checks unchanged.
+
 ## P7-07: Platform admin mutation typing
 
 - Fixed user-action mutation return type for account updates and logout.

@@ -94,7 +94,7 @@ function hashPasswordResetToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function requireActiveUser(user: UserWithPasswordHash | null): UserWithPasswordHash {
+function requireActiveUser<T extends UserWithPasswordHash>(user: T | null): T {
   if (!user) {
     throw new AppError(
       401,
