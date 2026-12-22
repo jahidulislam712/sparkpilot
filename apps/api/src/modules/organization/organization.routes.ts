@@ -125,5 +125,19 @@ export function createOrganizationRouter(
     validate({ body: updateOrganizationSchema }),
     controller.update,
   );
+  router.delete(
+    "/:orgId",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    guards.loadOrganization,
+    guards.requirePermission(Permission.ORGANIZATION_DELETE),
+    controller.delete,
+  );
+  router.post(
+    "/:orgId/restore",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    controller.restore,
+  );
   return router;
 }

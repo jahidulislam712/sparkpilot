@@ -24,6 +24,7 @@ describe("AdminOrganizationService", () => {
         total: 1,
       }),
       findOrganization: vi.fn(),
+      restoreOrganizationByPlatformAdmin: vi.fn(),
     } satisfies PlatformOrganizationRepository;
     const service = createAdminOrganizationService(repository);
 
@@ -43,6 +44,7 @@ describe("AdminOrganizationService", () => {
     const repository = {
       listOrganizations: vi.fn(),
       findOrganization: vi.fn().mockResolvedValue(null),
+      restoreOrganizationByPlatformAdmin: vi.fn(),
     } satisfies PlatformOrganizationRepository;
     const service = createAdminOrganizationService(repository);
 
@@ -50,5 +52,29 @@ describe("AdminOrganizationService", () => {
       statusCode: 404,
       code: "ORGANIZATION_NOT_FOUND",
     });
+  });
+
+  it("restores a deleted organization for a platform admin", async () => {
+    const restored = {
+      id: "org-1",
+      name: "Analytical Engines",
+      slug: "analytical-engines",
+      status: OrgStatus.ACTIVE,
+      createdAt: "2026-12-22T00:00:00.000Z",
+      updatedAt: "2026-12-22T00:00:00.000Z",
+      deletedAt: null,
+    };
+    const repository = {
+      listOrganizations: vi.fn(),
+      findOrganization: vi.fn(),
+      restoreOrganizationByPlatformAdmin: vi.fn().mockResolvedValue(restored),
+    } satisfies PlatformOrganizationRepository;
+    const service = createAdminOrganizationService(repository);
+
+    await expect(service.restore("org-1", "platform-user")).resolves.toEqual(restored);
+    expect(repository.restoreOrganizationByPlatformAdmin).toHaveBeenCalledWith(
+      "org-1",
+      "platform-user",
+    );
   });
 });

@@ -21,6 +21,14 @@ export interface OrganizationRepository {
     organizationId: string,
     input: UpdateOrganizationInput,
   ): Promise<OrganizationResource | null>;
+  softDeleteOrganization(
+    organizationId: string,
+    actorId: string,
+  ): Promise<"deleted" | "not_found" | "not_owner">;
+  restoreOrganizationByOwner(
+    organizationId: string,
+    actorId: string,
+  ): Promise<"restored" | "not_found" | "not_owner" | "expired">;
 }
 
 export class DuplicateOrganizationSlugError extends Error {
@@ -148,6 +156,93 @@ export function createOrganizationRepository(db: DatabaseClient): OrganizationRe
         }
         throw error;
       }
+    },
+
+    async softDeleteOrganization(organizationId, actorId) {
+      return db.transaction(async (tx) => {
+        const membership = await tx.orm.public.Membership.where({
+          organizationId,
+          userId: actorId,
+        })
+          .select("role")
+          .first();
+        if (!membership) {
+          return "not_found";
+        }
+        if (membership.role !== "OWNER") {
+          return "not_owner";
+        }
+
+        const organization = await tx.orm.public.Organization.whereUnique({ id: organizationId })
+          .select("id", "name", "slug", "status", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization || organization.status !== "ACTIVE" || organization.deletedAt) {
+          return "not_found";
+        }
+
+        const deletedAt = new Date();
+        const purgeAfter = new Date(deletedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+        await tx.orm.public.Organization.whereUnique({ id: organizationId }).update({
+          deletedAt,
+          purgeAfter,
+        });
+        await tx.orm.public.AuditLog.create({
+          organizationId,
+          actorId,
+          actorType: "user",
+          action: "organization.deleted",
+          targetType: "organization",
+          targetId: organizationId,
+          metadata: { purgeAfter: purgeAfter.toISOString() },
+          ip: null,
+        });
+        return "deleted";
+      });
+    },
+
+    async restoreOrganizationByOwner(organizationId, actorId) {
+      return db.transaction(async (tx) => {
+        const membership = await tx.orm.public.Membership.where({
+          organizationId,
+          userId: actorId,
+        })
+          .select("role")
+          .first();
+        if (!membership) {
+          return "not_found";
+        }
+        if (membership.role !== "OWNER") {
+          return "not_owner";
+        }
+
+        const organization = await tx.orm.public.Organization.whereUnique({ id: organizationId })
+          .select("id", "status", "deletedAt", "purgeAfter")
+          .forUpdate()
+          .first();
+        if (!organization || !organization.deletedAt) {
+          return "not_found";
+        }
+        if (organization.purgeAfter && organization.purgeAfter.getTime() <= Date.now()) {
+          return "expired";
+        }
+
+        await tx.orm.public.Organization.whereUnique({ id: organizationId }).update({
+          deletedAt: null,
+          purgeAfter: null,
+        });
+        await tx.orm.public.AuditLog.create({
+          organizationId,
+          actorId,
+          actorType: "user",
+          action: "organization.restored",
+          targetType: "organization",
+          targetId: organizationId,
+          metadata: { restoredBy: "owner" },
+          ip: null,
+        });
+        return "restored";
+      });
     },
   };
 }

@@ -11,6 +11,10 @@ export interface PlatformOrganizationRepository {
     params: AdminOrganizationQuery,
   ): Promise<{ data: AdminOrganizationResource[]; total: number }>;
   findOrganization(organizationId: string): Promise<AdminOrganizationDetailResource | null>;
+  restoreOrganizationByPlatformAdmin(
+    organizationId: string,
+    actorId: string,
+  ): Promise<AdminOrganizationResource | null>;
 }
 
 export function createPlatformOrganizationRepository(
@@ -185,6 +189,43 @@ export function createPlatformOrganizationRepository(
         })),
         jobsCount: jobs.length,
       };
+    },
+
+    async restoreOrganizationByPlatformAdmin(organizationId, actorId) {
+      return db.transaction(async (tx) => {
+        const organization = await tx.orm.public.Organization.whereUnique({ id: organizationId })
+          .select("id", "name", "slug", "status", "createdAt", "updatedAt", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization || !organization.deletedAt) {
+          return null;
+        }
+
+        await tx.orm.public.Organization.whereUnique({ id: organizationId }).update({
+          deletedAt: null,
+          purgeAfter: null,
+        });
+        await tx.orm.public.AuditLog.create({
+          organizationId,
+          actorId,
+          actorType: "platform_admin",
+          action: "organization.restored",
+          targetType: "organization",
+          targetId: organizationId,
+          metadata: { restoredBy: "platform_admin" },
+          ip: null,
+        });
+
+        return {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          status: organization.status,
+          createdAt: organization.createdAt.toISOString(),
+          updatedAt: organization.updatedAt.toISOString(),
+          deletedAt: null,
+        };
+      });
     },
   };
 }

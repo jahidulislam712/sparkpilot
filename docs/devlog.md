@@ -180,6 +180,11 @@
 - Recorded invitation and member role/removal sensitive actions through the shared audit service.
 - Added audit unit, HTTP, and PostgreSQL repository coverage.
 
+## P5-07: Organization soft delete and restore
+
+- Added owner-only 30-day organization soft deletion and owner/platform-admin restore endpoints.
+- Logged delete and restore actions transactionally and hid deleted organizations from tenant reads.
+
 ## Database integration test execution
 
 - Corrected account integration tests to call the exported auth repository API.

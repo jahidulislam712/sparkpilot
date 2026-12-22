@@ -61,6 +61,8 @@ function createApplication(role: MemberRole = MemberRole.OWNER) {
     listMine: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     get: vi.fn().mockResolvedValue(organization),
     update: vi.fn().mockResolvedValue(organization),
+    delete: vi.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(organization),
   };
   const invitationService: InvitationService = {
     create: vi.fn(),

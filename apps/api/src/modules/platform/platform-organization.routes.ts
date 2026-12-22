@@ -30,6 +30,13 @@ export function createAdminOrganizationRouter(
     validate({ params: adminOrganizationParamsSchema }),
     controller.get,
   );
+  router.post(
+    "/:id/restore",
+    guards.authenticate,
+    guards.requirePlatformAdmin,
+    validate({ params: adminOrganizationParamsSchema }),
+    controller.restore,
+  );
 
   return router;
 }

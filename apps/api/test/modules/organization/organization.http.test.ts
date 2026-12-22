@@ -51,6 +51,8 @@ function createApplication(role = MemberRole.OWNER) {
     }),
     get: vi.fn().mockResolvedValue(organization),
     update: vi.fn().mockResolvedValue({ ...organization, name: "Updated Organization" }),
+    delete: vi.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(organization),
   };
   const organizationAccessRepository = {
     findActiveOrganizationAccess: vi.fn(async (userId: string, organizationId: string) =>
@@ -269,6 +271,33 @@ describe("tenant organization routes", () => {
       name: "Updated Organization",
       slug: "updated-org",
     });
+  });
+
+  it("soft-deletes an organization only for an owner and restores it within the window", async () => {
+    const owner = createApplication(MemberRole.OWNER);
+    const ownerToken = await bearerToken();
+    const deleted = await request(owner.app)
+      .delete(`/api/v1/orgs/${organization.id}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    const restored = await request(owner.app)
+      .post(`/api/v1/orgs/${organization.id}/restore`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+
+    expect(deleted.status).toBe(204);
+    expect(owner.organizationService.delete).toHaveBeenCalledWith(organization.id, "user-1");
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual(organization);
+    expect(owner.organizationService.restore).toHaveBeenCalledWith(organization.id, "user-1");
+
+    const admin = createApplication(MemberRole.ADMIN);
+    const adminToken = await bearerToken();
+    const denied = await request(admin.app)
+      .delete(`/api/v1/orgs/${organization.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe("PERMISSION_DENIED");
+    expect(admin.organizationService.delete).not.toHaveBeenCalled();
   });
 
   it("rejects cross-organization requests and denies updates without permission", async () => {
@@ -527,6 +556,7 @@ describe("tenant organization routes", () => {
           request(viewer.app).patch(`${orgUrl}/members/user-2`).send({ role: MemberRole.OWNER }),
       ],
       ["DELETE member", () => request(viewer.app).delete(`${orgUrl}/members/user-2`)],
+      ["DELETE organization", () => request(viewer.app).delete(orgUrl)],
     ] as const;
 
     for (const [label, send] of forgedCalls) {

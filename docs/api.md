@@ -137,3 +137,9 @@ Owners and admins can list tenant-sensitive actions such as invitation creation/
 `GET /api/v1/admin/orgs` requires an active platform administrator and supports search, status, sort, and page or cursor pagination.
 `GET /api/v1/admin/orgs/:id` requires an active platform administrator and returns organization members, subscription plan, usage records, and processing job count.
 Unknown or soft-deleted organizations return `404 ORGANIZATION_NOT_FOUND`.
+`POST /api/v1/admin/orgs/:id/restore` requires a platform administrator and restores a deleted organization.
+
+## Organization soft delete
+
+`DELETE /api/v1/orgs/:orgId` requires `ORGANIZATION_DELETE` and soft-deletes the organization for 30 days. Deleted organizations are hidden from member reads.
+`POST /api/v1/orgs/:orgId/restore` allows an owner to restore within the 30-day window. It returns `410 ORGANIZATION_RESTORE_WINDOW_EXPIRED` after that window.
