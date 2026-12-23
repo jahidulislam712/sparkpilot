@@ -4,6 +4,7 @@ import type {
   AcceptInvitationWithSignupInput,
   AcceptOrganizationInvitationInput,
   AcceptOrganizationInvitationResult,
+  PendingOrganizationInvitationResource,
   PreviewOrganizationInvitationInput,
   PreviewOrganizationInvitationResult,
 } from "@sparkpilot/shared";
@@ -46,4 +47,20 @@ export async function acceptOrganizationInvitationWithSignup(
   });
   setApiAccessToken(result.accessToken);
   return result;
+}
+
+export function fetchMyInvitations(init?: {
+  signal?: AbortSignal;
+}): Promise<{ data: PendingOrganizationInvitationResource[]; meta: { total: number } }> {
+  return apiFetch("/orgs/invitations/mine", {
+    ...(init?.signal ? { signal: init.signal } : {}),
+  });
+}
+
+export function acceptMyInvitation(
+  invitationId: string,
+): Promise<AcceptOrganizationInvitationResult> {
+  return apiFetch(`/orgs/invitations/${encodeURIComponent(invitationId)}/accept`, {
+    method: "POST",
+  });
 }

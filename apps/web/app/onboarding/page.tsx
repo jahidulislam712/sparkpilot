@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Building2, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -25,11 +25,28 @@ import { setLastUsedOrgId } from "../../lib/last-used-org";
 import { orgPath } from "../../lib/org-paths";
 import { createOrganization } from "../../lib/org-api";
 import { queryKeys } from "../../lib/query-keys";
+import { acceptMyInvitation, fetchMyInvitations } from "../../lib/invitation-api";
 
 export default function OnboardingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { status, retry } = useOrg();
+  const invitations = useQuery({
+    queryKey: queryKeys.invitations.mine(),
+    queryFn: ({ signal }) => fetchMyInvitations({ signal }),
+  });
+  const acceptInvitation = useMutation({
+    mutationFn: acceptMyInvitation,
+    meta: { silent: true },
+    onSuccess: async (result) => {
+      setLastUsedOrgId(result.organizationId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.invitations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.memberships.mine() }),
+      ]);
+      router.push(orgPath(result.organizationId));
+    },
+  });
   const form = useForm<CreateOrganizationInput>({
     resolver: zodResolver(createOrganizationSchema),
     defaultValues: { name: "" },
@@ -128,10 +145,53 @@ export default function OnboardingPage() {
             <Mail className="size-5" />
           </div>
           <CardTitle className="text-xl">Join an organization</CardTitle>
-          <CardDescription>
-            Invitations arrive by email. Open the invitation link to join a team.
-          </CardDescription>
+          <CardDescription>Pending invitations for your verified email.</CardDescription>
         </CardHeader>
+        <CardContent>
+          {invitations.isPending ? (
+            <p className="text-sm text-muted-foreground">Loading invitations...</p>
+          ) : invitations.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription className="flex items-center justify-between gap-4">
+                Could not load invitations.
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => invitations.refetch()}
+                >
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : invitations.data.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Invitations arrive by email. Open the invitation link or wait for a pending one here.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {invitations.data.data.map((invitation) => (
+                <div
+                  key={invitation.id}
+                  className="flex items-center justify-between gap-3 rounded-md border p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{invitation.organizationName}</p>
+                    <p className="text-xs text-muted-foreground">Join as {invitation.role}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={acceptInvitation.isPending}
+                    onClick={() => acceptInvitation.mutate(invitation.id)}
+                  >
+                    Accept
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
       </Card>
     </div>
   );

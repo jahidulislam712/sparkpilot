@@ -14,6 +14,9 @@ export const queryKeys = {
   memberships: {
     mine: () => ["memberships", "mine"] as const,
   },
+  invitations: {
+    mine: () => ["invitations", "mine"] as const,
+  },
   tenant,
   organizations: {
     detail: (organizationId: string) => [...tenant(organizationId), "detail"] as const,

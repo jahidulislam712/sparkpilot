@@ -280,13 +280,13 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** Playwright register → verify → login → `/onboarding` → create → `/dashboard/[id]` as OWNER; the limit message; double-click creates one org.
 
 ### P7-09 Invitation accept pages
-- [ ] Email link is `{WEB_URL}/invitations/accept#token=...` (fragment). The page reads the token, clears the URL, calls `POST /invitations/preview` (preview also returns `role`). Keep the token only in memory or sessionStorage during the flow; clear it on accept, cancel and sign-out.
-- [ ] States: invalid or expired (410) with "ask for a new invitation"; no account → sign-up form (name, password; email shown and locked) → `accept-with-signup` → `/dashboard/[orgId]`; has account, signed out → login (email prefilled) then back; signed in with matching email → "Join {org} as {role}" → `accept`; signed in with another email → explain and offer sign out.
+- [x] Email link is `{WEB_URL}/invitations/accept#token=...` (fragment). The page reads the token, clears the URL, calls `POST /invitations/preview` (preview also returns `role`). Keep the token only in memory or sessionStorage during the flow; clear it on accept, cancel and sign-out.
+- [x] States: invalid or expired (410) with "ask for a new invitation"; no account → sign-up form (name, password; email shown and locked) → `accept-with-signup` → `/dashboard/[orgId]`; has account, signed out → login (email prefilled) then back; signed in with matching email → "Join {org} as {role}" → `accept`; signed in with another email → explain and offer sign out.
 **Test:** Playwright for both paths via Mailpit; expired token; wrong account.
 
 ### P7-10 Pending invitations in the app
-- [ ] API: `GET /invitations/mine` (authenticated, verified email, pending and unexpired), `POST /invitations/:id/accept` (same checks and transaction as token accept; the invitation email must match the user). Optional: decline (needs a `declinedAt` column).
-- [ ] UI: list on `/onboarding` and a topbar badge with Accept.
+- [x] API: `GET /invitations/mine` (authenticated, verified email, pending and unexpired), `POST /invitations/:id/accept` (same checks and transaction as token accept; the invitation email must match the user). Optional: decline (needs a `declinedAt` column).
+- [x] UI: list on `/onboarding` and a topbar badge with Accept.
 **Test:** another user's invitation id → 404; unverified user sees none.
 
 ### P7-11 Organization overview

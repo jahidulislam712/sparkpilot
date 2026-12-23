@@ -4,6 +4,8 @@ import { clearApiSession, getApiAccessToken } from "../lib/api-client";
 import {
   acceptOrganizationInvitation,
   acceptOrganizationInvitationWithSignup,
+  acceptMyInvitation,
+  fetchMyInvitations,
   previewOrganizationInvitation,
 } from "../lib/invitation-api";
 
@@ -79,5 +81,41 @@ describe("invitation API client helpers", () => {
 
     expect(result.organizationId).toBe("org-1");
     expect(getApiAccessToken()).toBe("signup-access-token");
+  });
+
+  it("lists and accepts pending invitations", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [
+            {
+              id: "invitation-1",
+              organizationId: "org-1",
+              organizationName: "Support",
+              role: "AGENT",
+              expiresAt: "2026-12-16T00:00:00.000Z",
+              createdAt: "2026-12-09T00:00:00.000Z",
+            },
+          ],
+          meta: { total: 1 },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ organizationId: "org-1", role: "AGENT" }));
+
+    await expect(fetchMyInvitations()).resolves.toMatchObject({ meta: { total: 1 } });
+    await expect(acceptMyInvitation("invitation-1")).resolves.toMatchObject({
+      organizationId: "org-1",
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://127.0.0.1:3100/api/v1/orgs/invitations/mine",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "http://127.0.0.1:3100/api/v1/orgs/invitations/invitation-1/accept",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });

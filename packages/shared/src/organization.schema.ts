@@ -204,6 +204,23 @@ export interface OrganizationInvitationResource {
   createdAt: string;
 }
 
+export interface PendingOrganizationInvitationResource {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  role: MemberRoleType;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export const organizationInvitationIdParamsSchema = z
+  .object({
+    invitationId: z.string().trim().min(1).max(128),
+  })
+  .loose();
+
+export type OrganizationInvitationIdParams = z.output<typeof organizationInvitationIdParamsSchema>;
+
 export interface AcceptOrganizationInvitationResult {
   organizationId: string;
   role: MemberRoleType;

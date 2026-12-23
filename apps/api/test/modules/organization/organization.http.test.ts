@@ -80,6 +80,20 @@ function createApplication(role = MemberRole.OWNER) {
       organizationId: organization.id,
       role: MemberRole.AGENT,
     }),
+    listMine: vi.fn().mockResolvedValue([
+      {
+        id: "invitation-1",
+        organizationId: organization.id,
+        organizationName: organization.name,
+        role: MemberRole.AGENT,
+        expiresAt: "2026-12-16T00:00:00.000Z",
+        createdAt: "2026-12-09T00:00:00.000Z",
+      },
+    ]),
+    acceptMine: vi.fn().mockResolvedValue({
+      organizationId: organization.id,
+      role: MemberRole.AGENT,
+    }),
     preview: vi.fn().mockResolvedValue({
       organizationName: organization.name,
       email: "agent@example.test",
@@ -152,6 +166,48 @@ async function bearerToken(userId = "user-1"): Promise<string> {
 afterAll(() => database.close());
 
 describe("organization collection routes", () => {
+  it("lists pending invitations for the authenticated user", async () => {
+    const { app, invitationService } = createApplication();
+    const token = await bearerToken();
+
+    const response = await request(app)
+      .get("/api/v1/orgs/invitations/mine")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(invitationService.listMine).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns no pending invitations for an unverified or unavailable account", async () => {
+    const { app, invitationService } = createApplication();
+    vi.mocked(invitationService.listMine).mockResolvedValue([]);
+    const token = await bearerToken();
+
+    const response = await request(app)
+      .get("/api/v1/orgs/invitations/mine")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: [], meta: { total: 0 } });
+  });
+
+  it("accepts a pending invitation by id", async () => {
+    const { app, invitationService } = createApplication();
+    const token = await bearerToken();
+
+    const response = await request(app)
+      .post("/api/v1/orgs/invitations/invitation-1/accept")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      organizationId: organization.id,
+      role: MemberRole.AGENT,
+    });
+    expect(invitationService.acceptMine).toHaveBeenCalledWith("user-1", "invitation-1");
+  });
+
   it("previews an invitation without Authorization", async () => {
     const { app, invitationService } = createApplication();
     const response = await request(app)

@@ -185,6 +185,26 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       6 * 24 * 60 * 60 * 1000,
     );
 
+    const inviteePending = await request(app)
+      .get("/api/v1/orgs/invitations/mine")
+      .set("Authorization", `Bearer ${await bearerToken(invitee.user.id)}`);
+    expect(inviteePending.status).toBe(200);
+    expect(inviteePending.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: storedInvitation?.id,
+          organizationId: ownerOrganization.id,
+          organizationName: "Invitation Owner Organization",
+        }),
+      ]),
+    );
+
+    const wrongUserAcceptance = await request(app)
+      .post(`/api/v1/orgs/invitations/${storedInvitation?.id}/accept`)
+      .set("Authorization", `Bearer ${await bearerToken(revokedInvitee.user.id)}`);
+    expect(wrongUserAcceptance.status).toBe(404);
+    expect(wrongUserAcceptance.body.code).toBe("INVITATION_NOT_FOUND");
+
     const listed = await request(app)
       .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
       .set("Authorization", `Bearer ${ownerToken}`);

@@ -1,5 +1,10 @@
 # Development log
 
+## P7-10: Pending invitations
+
+- Added verified-user pending invitation listing and accept-by-id transaction.
+- Added onboarding invitation cards and topbar invitation badge with accept actions.
+
 ## P7-09: Invitation accept pages
 
 - Fixed anonymous visitors being redirected from the invitation page to login: its session check is now optional.

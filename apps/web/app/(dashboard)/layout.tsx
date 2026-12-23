@@ -6,6 +6,7 @@ import { UserMenu } from "../../components/dashboard/user-menu";
 import { ModeToggle } from "../../components/mode-toggle";
 import { OrgProvider } from "../../components/org/org-provider";
 import { OrgSwitcher } from "../../components/org/org-switcher";
+import { InvitationBadge } from "../../components/dashboard/invitation-badge";
 import { requireSessionMarker } from "../../lib/server-session";
 
 export default async function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -31,6 +32,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
               <OrgSwitcher />
             </div>
             <div className="flex items-center gap-2">
+              <InvitationBadge />
               <ModeToggle />
               <UserMenu />
             </div>

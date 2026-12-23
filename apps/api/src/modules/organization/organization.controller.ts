@@ -34,6 +34,8 @@ export interface OrganizationController {
   listInvitations: RequestHandler;
   revokeInvitation: RequestHandler;
   acceptInvitation: RequestHandler;
+  listMineInvitations: RequestHandler;
+  acceptMineInvitation: RequestHandler;
   previewInvitation: RequestHandler;
   acceptInvitationWithSignup: RequestHandler;
 }
@@ -160,6 +162,17 @@ export function createOrganizationController(
     response.status(200).json(result);
   };
 
+  const listMineInvitations: RequestHandler = async (request, response) => {
+    const data = await invitationService.listMine(getUserId(request));
+    response.status(200).json({ data, meta: { total: data.length } });
+  };
+
+  const acceptMineInvitation: RequestHandler = async (request, response) => {
+    const { invitationId } = getValidatedParams<{ invitationId: string }>(request);
+    const result = await invitationService.acceptMine(getUserId(request), invitationId);
+    response.status(200).json(result);
+  };
+
   const previewInvitation: RequestHandler = async (request, response) => {
     const input = getValidatedBody<PreviewOrganizationInvitationInput>(request);
     response.status(200).json(await invitationService.preview(input));
@@ -190,6 +203,8 @@ export function createOrganizationController(
     listInvitations,
     revokeInvitation,
     acceptInvitation,
+    listMineInvitations,
+    acceptMineInvitation,
     previewInvitation,
     acceptInvitationWithSignup,
   };

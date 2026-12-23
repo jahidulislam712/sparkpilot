@@ -170,3 +170,6 @@ Tenant members require `MEMBERS_READ`; invitation creation and revocation requir
 `DELETE /api/v1/orgs/:orgId/members/:memberId` returns `204`. `GET /api/v1/orgs/:orgId/invitations` lists pending invitations.
 `POST /api/v1/orgs/:orgId/invitations` accepts `{ "email": "...", "role": "ADMIN" | "AGENT" | "VIEWER" }` and returns `201`.
 `DELETE /api/v1/orgs/:orgId/invitations/:invitationId` returns the revoked invitation.
+`GET /api/v1/orgs/invitations/mine` requires a verified active account and lists pending, unexpired invitations.
+`POST /api/v1/orgs/invitations/:invitationId/accept` accepts a pending invitation for the authenticated user's verified email.
+Another user's invitation id and unavailable invitations return `404 INVITATION_NOT_FOUND`; already existing membership returns `409 MEMBER_ALREADY_EXISTS`.

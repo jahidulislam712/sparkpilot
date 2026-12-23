@@ -5,6 +5,7 @@ import { UserMenu } from "../../components/dashboard/user-menu";
 import { ModeToggle } from "../../components/mode-toggle";
 import { OrgProvider } from "../../components/org/org-provider";
 import { requireSessionMarker } from "../../lib/server-session";
+import { InvitationBadge } from "../../components/dashboard/invitation-badge";
 
 export default async function OnboardingLayout({ children }: Readonly<{ children: ReactNode }>) {
   await requireSessionMarker();
@@ -16,6 +17,7 @@ export default async function OnboardingLayout({ children }: Readonly<{ children
           SparkPilot
         </Link>
         <div className="flex items-center gap-2">
+          <InvitationBadge />
           <ModeToggle />
           <UserMenu />
         </div>

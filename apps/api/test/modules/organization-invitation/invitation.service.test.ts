@@ -40,6 +40,11 @@ function createRepository(
       organizationId: "org-1",
       role: MemberRole.AGENT,
     }),
+    listMineInvitations: vi.fn().mockResolvedValue([]),
+    acceptMineInvitation: vi.fn().mockResolvedValue({
+      organizationId: "org-1",
+      role: MemberRole.AGENT,
+    }),
     ...overrides,
   };
 }
@@ -190,6 +195,46 @@ describe("organization invitation service", () => {
     await expect(service.accept("user-1", { token: "secret" })).rejects.toMatchObject({
       statusCode: 403,
       code: "INVITATION_EMAIL_MISMATCH",
+    });
+  });
+
+  it("lists verified-user invitations and hides unavailable invitations", async () => {
+    const repository = createRepository({
+      listMineInvitations: vi.fn().mockResolvedValue([
+        {
+          id: "invitation-1",
+          organizationId: "org-1",
+          organizationName: "Support",
+          role: MemberRole.AGENT,
+          expiresAt: "2026-12-16T00:00:00.000Z",
+          createdAt: "2026-12-09T00:00:00.000Z",
+        },
+      ]),
+    });
+    const service = createInvitationService({
+      repository,
+      mailer: createMailer(),
+      webAppUrl: "https://app.example.test",
+    });
+
+    await expect(service.listMine("user-1")).resolves.toHaveLength(1);
+    expect(repository.listMineInvitations).toHaveBeenCalledWith("user-1", expect.any(Date));
+  });
+
+  it("maps another user's invitation id to 404", async () => {
+    const service = createInvitationService({
+      repository: createRepository({
+        acceptMineInvitation: vi
+          .fn()
+          .mockRejectedValue(new OrganizationInvitationUnavailableError()),
+      }),
+      mailer: createMailer(),
+      webAppUrl: "https://app.example.test",
+    });
+
+    await expect(service.acceptMine("user-1", "invitation-other")).rejects.toMatchObject({
+      statusCode: 404,
+      code: "INVITATION_NOT_FOUND",
     });
   });
 });

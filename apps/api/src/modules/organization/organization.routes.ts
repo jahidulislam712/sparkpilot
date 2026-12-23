@@ -8,6 +8,7 @@ import {
   createOrganizationInvitationSchema,
   organizationParamsSchema,
   organizationInvitationParamsSchema,
+  organizationInvitationIdParamsSchema,
   organizationMemberParamsSchema,
   Permission,
   previewOrganizationInvitationSchema,
@@ -46,6 +47,13 @@ export function createOrganizationRouter(
     guards.authenticate,
     validate({ body: acceptOrganizationInvitationSchema }),
     controller.acceptInvitation,
+  );
+  router.get("/invitations/mine", guards.authenticate, controller.listMineInvitations);
+  router.post(
+    "/invitations/:invitationId/accept",
+    guards.authenticate,
+    validate({ params: organizationInvitationIdParamsSchema }),
+    controller.acceptMineInvitation,
   );
   router.post(
     "/invitations/preview",
