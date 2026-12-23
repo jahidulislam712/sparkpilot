@@ -316,7 +316,7 @@ export function createOrganizationInvitationRepository(
         const invitation = await tx.orm.public.Invitation.whereUnique({
           tokenHash: input.tokenHash,
         })
-          .select("organizationId", "email", "expiresAt", "acceptedAt", "revokedAt")
+          .select("organizationId", "email", "role", "expiresAt", "acceptedAt", "revokedAt")
           .forUpdate()
           .first();
 
@@ -347,6 +347,7 @@ export function createOrganizationInvitationRepository(
           organizationName: organization.name,
           email: invitation.email,
           accountExists: user !== null,
+          role: invitation.role,
         };
       });
     },

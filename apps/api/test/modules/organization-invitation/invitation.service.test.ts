@@ -33,6 +33,7 @@ function createRepository(
       organizationName: "Support",
       email: "agent@example.test",
       accountExists: false,
+      role: MemberRole.AGENT,
     }),
     acceptInvitationWithSignup: vi.fn().mockResolvedValue({
       user: { id: "user-1", email: "agent@example.test", name: "Agent" },
@@ -60,6 +61,7 @@ describe("organization invitation service", () => {
       organizationName: "Support",
       email: "agent@example.test",
       accountExists: false,
+      role: MemberRole.AGENT,
     });
     expect(repository.previewInvitation).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -162,7 +164,7 @@ describe("organization invitation service", () => {
     }
 
     const url = message.text.match(/Accept invitation: (https?:\/\/\S+)/)?.[1];
-    const token = url ? new URL(url).searchParams.get("token") : null;
+    const token = url ? new URL(url).hash.replace(/^#token=/, "") : null;
     expect(token).toBeTruthy();
     if (!token) {
       throw new Error("Invitation email did not contain an action token");

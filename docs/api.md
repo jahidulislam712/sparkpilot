@@ -121,7 +121,7 @@ Each user can own at most 5 organizations. A sixth create returns `409 ORGANIZAT
 
 ## Invitation preview and signup
 
-`POST /api/v1/orgs/invitations/preview` accepts `{ "token": "<invitation-token>" }` publicly and returns only `organizationName`, `email`, and `accountExists`.
+`POST /api/v1/orgs/invitations/preview` accepts `{ "token": "<invitation-token>" }` publicly and returns `organizationName`, `email`, `accountExists`, and `role`.
 `POST /api/v1/orgs/invitations/accept-with-signup` accepts `{ "token": "<invitation-token>", "name": "Ada", "password": "..." }` publicly and creates the verified account, membership, and login session.
 Both routes are public and use the auth rate limit. Invitation tokens must be sent in request bodies; they are never returned or stored as plaintext.
 

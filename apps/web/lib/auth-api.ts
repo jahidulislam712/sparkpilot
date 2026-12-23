@@ -83,8 +83,14 @@ export function confirmPasswordReset(input: ResetPasswordInput): Promise<void> {
   });
 }
 
-export function fetchProfile(init?: { signal?: AbortSignal }): Promise<AuthProfile> {
-  return apiFetch<AuthProfile>("/auth/me", init?.signal ? { signal: init.signal } : {});
+export function fetchProfile(init?: {
+  signal?: AbortSignal;
+  optionalSession?: boolean;
+}): Promise<AuthProfile> {
+  return apiFetch<AuthProfile>("/auth/me", {
+    ...(init?.signal ? { signal: init.signal } : {}),
+    ...(init?.optionalSession ? { optionalSession: true } : {}),
+  });
 }
 
 export function logoutAccount(): Promise<void> {

@@ -88,7 +88,7 @@ async function waitForInvitationToken(email: string): Promise<string> {
     if (response.ok) {
       const body = await response.text();
       const actionUrl = body.match(/Accept invitation: (\S+)/)?.[1];
-      const token = actionUrl ? new URL(actionUrl).searchParams.get("token") : null;
+      const token = actionUrl ? new URL(actionUrl).hash.replace(/^#token=/, "") : null;
       if (!token) {
         throw new Error("Mailpit invitation email did not include an action link");
       }

@@ -11,6 +11,113 @@ import {
 } from "./helpers";
 
 test.describe("organization context and permissions", () => {
+  test("accepts an invitation with signup and joins the organization", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Invitation Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Invitation Signup Org");
+    const inviteeEmail = `invitee-${randomUUID()}@example.test`;
+
+    const invitation = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: inviteeEmail, role: "AGENT" },
+    });
+    expect(invitation.status()).toBe(201);
+
+    const invitationUrl = await waitForEmailActionUrl(inviteeEmail, "Accept invitation");
+    const inviteeContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const inviteePage = await inviteeContext.newPage();
+    await inviteePage.goto(invitationUrl);
+
+    await expect(
+      inviteePage.getByRole("heading", { name: "Create account to join" }),
+    ).toBeVisible();
+    await expect(inviteePage.getByLabel("Email")).toHaveValue(inviteeEmail);
+    await inviteePage.getByLabel("Full name").fill("Invitation Invitee");
+    await inviteePage.getByLabel("Password", { exact: true }).fill("correct horse battery");
+    await inviteePage.getByRole("button", { name: "Join Invitation Signup Org" }).click();
+
+    await expect(inviteePage).toHaveURL(`/dashboard/${organization.id}`);
+    await inviteeContext.close();
+  });
+
+  test("shows wrong-account state and unavailable state for revoked invitations", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Wrong Account Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Wrong Account Org");
+
+    const inviteeContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const inviteePage = await inviteeContext.newPage();
+    const invitee = await registerVerifiedUser(inviteePage, "Invited Viewer");
+    await signInThroughUi(inviteePage, invitee.email, invitee.password);
+
+    const invited = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: invitee.email, role: "VIEWER" },
+    });
+    expect(invited.status()).toBe(201);
+    const invitation = (await invited.json()) as { id: string };
+    const invitationUrl = await waitForEmailActionUrl(invitee.email, "Accept invitation");
+
+    const wrongContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const wrongPage = await wrongContext.newPage();
+    const wrong = await registerVerifiedUser(wrongPage, "Wrong Viewer");
+    await signInThroughUi(wrongPage, wrong.email, wrong.password);
+    await wrongPage.goto(invitationUrl);
+    await expect(wrongPage.getByRole("heading", { name: "Wrong account" })).toBeVisible();
+    await expect(wrongPage.getByText(new RegExp(invitee.email))).toBeVisible();
+    await wrongPage.getByRole("button", { name: "Sign out" }).click();
+
+    await page.request.delete(`/api/v1/orgs/${organization.id}/invitations/${invitation.id}`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    await inviteePage.goto(invitationUrl);
+    await expect(
+      inviteePage.getByRole("heading", { name: "Invitation unavailable" }),
+    ).toBeVisible();
+
+    await wrongContext.close();
+    await inviteeContext.close();
+  });
+
+  test("accepts an invitation as the matching signed-in account", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Matching Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Matching Invitation Org");
+
+    const inviteeContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const inviteePage = await inviteeContext.newPage();
+    const invitee = await registerVerifiedUser(inviteePage, "Matching Invitee");
+    await signInThroughUi(inviteePage, invitee.email, invitee.password);
+
+    const invited = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: invitee.email, role: "ADMIN" },
+    });
+    expect(invited.status()).toBe(201);
+
+    const invitationUrl = await waitForEmailActionUrl(invitee.email, "Accept invitation");
+    await inviteePage.goto(invitationUrl);
+    await expect(
+      inviteePage.getByRole("heading", { name: "Join Matching Invitation Org" }),
+    ).toBeVisible();
+    await inviteePage.getByRole("button", { name: "Join Matching Invitation Org" }).click();
+    await expect(inviteePage).toHaveURL(`/dashboard/${organization.id}`);
+
+    await inviteeContext.close();
+  });
+
   test("allows organizations with the same name", async ({ page }) => {
     const user = await registerVerifiedUser(page);
     const token = await loginForAccessToken(page, user.email, user.password);
@@ -60,7 +167,7 @@ test.describe("organization context and permissions", () => {
     expect(invited.status()).toBe(201);
 
     const invitationUrl = await waitForEmailActionUrl(viewer.email, "Accept invitation");
-    const invitationToken = new URL(invitationUrl).searchParams.get("token");
+    const invitationToken = new URL(invitationUrl).hash.replace(/^#token=/, "");
     expect(invitationToken).toBeTruthy();
 
     const viewerToken = await loginForAccessToken(viewerPage, viewer.email, viewer.password);

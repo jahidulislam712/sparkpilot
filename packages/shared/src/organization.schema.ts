@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PASSWORD_MIN_LENGTH } from "./auth.schema.js";
 import { MemberRole, type MemberRole as MemberRoleType } from "./membership.schema.js";
 import { paginationSchema, type PaginatedResult } from "./pagination.js";
 
@@ -160,7 +161,7 @@ export const acceptInvitationWithSignupSchema = z
   .object({
     token: z.string().trim().min(1).max(256),
     name: z.string().trim().min(1).max(100),
-    password: z.string().min(6).max(128),
+    password: z.string().min(PASSWORD_MIN_LENGTH).max(128),
   })
   .strict();
 
@@ -170,6 +171,7 @@ export interface PreviewOrganizationInvitationResult {
   organizationName: string;
   email: string;
   accountExists: boolean;
+  role: MemberRoleType;
 }
 
 export interface AcceptInvitationWithSignupResult extends AcceptOrganizationInvitationResult {

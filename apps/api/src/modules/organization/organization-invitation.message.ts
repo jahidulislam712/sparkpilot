@@ -13,8 +13,8 @@ export function organizationInvitationMessage({
   organizationName,
   role,
 }: OrganizationInvitationMessage): AuthEmailContent {
-  const actionUrl = new URL("/accept-invitation", webAppUrl);
-  actionUrl.searchParams.set("token", token);
+  const actionUrl = new URL("/invitations/accept", webAppUrl);
+  actionUrl.hash = new URLSearchParams({ token }).toString();
 
   return createAuthEmailTemplate({
     subject: "Invitation to join an organization on SparkPilot",

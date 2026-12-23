@@ -84,6 +84,7 @@ function createApplication(role = MemberRole.OWNER) {
       organizationName: organization.name,
       email: "agent@example.test",
       accountExists: false,
+      role: MemberRole.AGENT,
     }),
     acceptWithSignup: vi.fn(),
   };

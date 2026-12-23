@@ -1,5 +1,11 @@
 # Development log
 
+## P7-09: Invitation accept pages
+
+- Fixed anonymous visitors being redirected from the invitation page to login: its session check is now optional.
+- Added fragment-based invitation links and previewed organization, role, account, and token state.
+- Added signup, signed-in accept, signed-out login, wrong-account sign-out, and unavailable states.
+
 ## P1-02: API image security
 
 - Require Alpine BusyBox runtime packages at version `1.37.0-r34` or newer.
