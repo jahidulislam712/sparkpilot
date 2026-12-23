@@ -1,5 +1,10 @@
 # Development log
 
+## P7-17: Marketing site
+
+- Added landing, pricing, Terms, and Privacy pages with footer navigation and signed-in dashboard action.
+- Added sitemap and robots metadata plus Playwright coverage for public page links and console errors.
+
 ## P7-14: State pages and permission UX
 
 - Added forbidden, suspended, offline, read-only, loading, and global error states.

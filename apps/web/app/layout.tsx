@@ -8,7 +8,10 @@ import { QueryProvider } from "../components/query-provider";
 import { OfflineBanner } from "../components/state/offline-banner";
 
 export const metadata: Metadata = {
-  title: "SparkPilot",
+  title: {
+    default: "SparkPilot",
+    template: "%s | SparkPilot",
+  },
   description: "AI-powered customer support",
 };
 

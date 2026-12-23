@@ -53,7 +53,7 @@ export function OrgRouteGate({
       return <LoadingOrganization />;
     }
     if (suspended) {
-      return <SuspendedOrganization supportEmail={supportEmail} />;
+      return <SuspendedOrganization {...(supportEmail === undefined ? {} : { supportEmail })} />;
     }
     notFound();
   }
