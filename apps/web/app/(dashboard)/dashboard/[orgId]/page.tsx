@@ -5,12 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Bot, Inbox, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 
-import { Can, useCan, useOrg } from "../../../../../components/org/org-provider";
-import { Button } from "../../../../../components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "../../../../../components/ui/card";
-import { fetchOrganizationMembers } from "../../../../../lib/member-api";
-import { orgPath } from "../../../../../lib/org-paths";
-import { queryKeys } from "../../../../../lib/query-keys";
+import { Can, useCan, useOrg } from "../../../../components/org/org-provider";
+import { Card, CardContent, CardHeader, CardTitle } from "../../../../components/ui/card";
+import { fetchOrganizationMembers } from "../../../../lib/member-api";
+import { orgPath } from "../../../../lib/org-paths";
+import { queryKeys } from "../../../../lib/query-keys";
+import { Button } from "../../../../components/ui/button";
 
 export default function DashboardPage() {
   const { organization, role } = useOrg();

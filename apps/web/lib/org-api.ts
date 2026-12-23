@@ -2,6 +2,7 @@
 
 import type {
   CreateOrganizationInput,
+  DeletedOrganizationListResult,
   OrganizationMembershipResource,
   OrganizationResource,
 } from "@sparkpilot/shared";
@@ -23,5 +24,26 @@ export function createOrganization(input: CreateOrganizationInput): Promise<Orga
   return apiFetch<OrganizationResource>("/orgs", {
     method: "POST",
     body: input,
+  });
+}
+
+export function leaveOrganization(orgId: string): Promise<void> {
+  return apiFetch<void>(`/orgs/${encodeURIComponent(orgId)}/leave`, {
+    method: "POST",
+  });
+}
+
+export function fetchDeletedOrganizations(init?: {
+  signal?: AbortSignal;
+}): Promise<DeletedOrganizationListResult> {
+  return apiFetch<DeletedOrganizationListResult>(
+    "/orgs/deleted/mine",
+    init?.signal ? { signal: init.signal } : {},
+  );
+}
+
+export function restoreOrganization(orgId: string): Promise<OrganizationResource> {
+  return apiFetch<OrganizationResource>(`/orgs/${encodeURIComponent(orgId)}/restore`, {
+    method: "POST",
   });
 }

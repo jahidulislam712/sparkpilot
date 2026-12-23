@@ -53,6 +53,11 @@ function createApplication(role = MemberRole.OWNER) {
     update: vi.fn().mockResolvedValue({ ...organization, name: "Updated Organization" }),
     delete: vi.fn().mockResolvedValue(undefined),
     restore: vi.fn().mockResolvedValue(organization),
+    leave: vi.fn().mockResolvedValue(undefined),
+    listDeletedMine: vi.fn().mockResolvedValue({
+      data: [],
+      meta: { total: 0 },
+    }),
   };
   const organizationAccessRepository = {
     findActiveOrganizationAccess: vi.fn(async (userId: string, organizationId: string) =>
@@ -355,6 +360,24 @@ describe("tenant organization routes", () => {
     expect(denied.status).toBe(403);
     expect(denied.body.code).toBe("PERMISSION_DENIED");
     expect(admin.organizationService.delete).not.toHaveBeenCalled();
+  });
+
+  it("leaves an organization and lists recently deleted organizations for the owner", async () => {
+    const owner = createApplication(MemberRole.OWNER);
+    const token = await bearerToken();
+
+    const leave = await request(owner.app)
+      .post(`/api/v1/orgs/${organization.id}/leave`)
+      .set("Authorization", `Bearer ${token}`);
+    const deleted = await request(owner.app)
+      .get("/api/v1/orgs/deleted/mine")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(leave.status).toBe(204);
+    expect(owner.organizationService.leave).toHaveBeenCalledWith(organization.id, "user-1");
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({ data: [], meta: { total: 0 } });
+    expect(owner.organizationService.listDeletedMine).toHaveBeenCalledWith("user-1");
   });
 
   it("rejects cross-organization requests and denies updates without permission", async () => {

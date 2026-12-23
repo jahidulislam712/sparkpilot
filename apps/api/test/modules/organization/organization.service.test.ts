@@ -24,6 +24,11 @@ function createRepositoryStub(
     updateOrganization: vi.fn().mockResolvedValue(null),
     softDeleteOrganization: vi.fn().mockResolvedValue("deleted"),
     restoreOrganizationByOwner: vi.fn().mockResolvedValue("restored"),
+    leaveOrganization: vi.fn().mockResolvedValue("left"),
+    listDeletedOrganizationsForOwner: vi.fn().mockResolvedValue({
+      data: [],
+      meta: { total: 0 },
+    }),
     ...overrides,
   };
 }
@@ -170,5 +175,20 @@ describe("organization service", () => {
       statusCode: 410,
       code: "ORGANIZATION_RESTORE_WINDOW_EXPIRED",
     });
+  });
+
+  it("blocks leaving as the last owner and allows another member to leave", async () => {
+    const lastOwner = createOrganizationService(
+      createRepositoryStub({
+        leaveOrganization: vi.fn().mockResolvedValue("last_owner"),
+      }),
+    );
+    await expect(lastOwner.leave("org-1", "user-1")).rejects.toMatchObject({
+      statusCode: 409,
+      code: "LAST_OWNER_REQUIRED",
+    });
+
+    const member = createOrganizationService(createRepositoryStub());
+    await expect(member.leave("org-1", "user-2")).resolves.toBeUndefined();
   });
 });

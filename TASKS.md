@@ -290,8 +290,8 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** another user's invitation id → 404; unverified user sees none.
 
 ### P7-11 Organization overview
-- [ ] `/dashboard/[orgId]`: org name, your role badge, quick actions by permission (invite member; create bot disabled until P8), member count. Agents see an inbox shortcut; viewers see a read-only summary.
-- [ ] Every list page has an empty state with a next action ("Invite your first teammate").
+- [x] `/dashboard/[orgId]`: org name, your role badge, quick actions by permission (invite member; create bot disabled until P8), member count. Agents see an inbox shortcut; viewers see a read-only summary.
+- [x] Every list page has an empty state with a next action ("Invite your first teammate").
 **Test:** component tests per role.
 
 ### P7-12 Account settings

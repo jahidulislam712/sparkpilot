@@ -27,6 +27,8 @@ export interface OrganizationController {
   update: RequestHandler;
   delete: RequestHandler;
   restore: RequestHandler;
+  leave: RequestHandler;
+  listDeletedMine: RequestHandler;
   listMembers: RequestHandler;
   changeMemberRole: RequestHandler;
   removeMember: RequestHandler;
@@ -105,6 +107,17 @@ export function createOrganizationController(
     const { orgId } = getValidatedParams<{ orgId: string }>(request);
     const organization = await service.restore(orgId, getUserId(request));
     response.status(200).json(organization);
+  };
+
+  const leave: RequestHandler = async (request, response) => {
+    const { orgId } = getValidatedParams<{ orgId: string }>(request);
+    await service.leave(orgId, getUserId(request));
+    response.status(204).send();
+  };
+
+  const listDeletedMine: RequestHandler = async (request, response) => {
+    const result = await service.listDeletedMine(getUserId(request));
+    response.status(200).json(result);
   };
 
   const listMembers: RequestHandler = async (request, response) => {
@@ -196,6 +209,8 @@ export function createOrganizationController(
     update,
     delete: deleteOrganization,
     restore,
+    leave,
+    listDeletedMine,
     listMembers,
     changeMemberRole,
     removeMember,

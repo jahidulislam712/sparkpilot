@@ -1,5 +1,10 @@
 # Development log
 
+## P7-12: Account settings
+
+- Added account profile, password, session, organization leave, and restore controls.
+- Added owner-only deleted organization listing and last-owner leave protection.
+
 ## P7-11: Organization overview
 
 - Added a role-aware organization overview with member count, quick actions, inbox access, and a read-only summary.

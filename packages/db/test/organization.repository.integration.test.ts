@@ -164,6 +164,53 @@ describe.skipIf(!databaseUrl)("organization repository", () => {
       slug: updatedSlug,
     });
 
+    const memberInput = createInput(randomUUID());
+    created.push(memberInput);
+    const member = await createAuthRepository(db).register(memberInput);
+    await db.orm.public.Membership.create({
+      organizationId: newOrganization.id,
+      userId: member.user.id,
+      role: "AGENT",
+    });
+    await expect(repository.leaveOrganization(newOrganization.id, member.user.id)).resolves.toBe(
+      "left",
+    );
+    await expect(
+      db.orm.public.Membership.where({
+        organizationId: newOrganization.id,
+        userId: member.user.id,
+      })
+        .select("id")
+        .first(),
+    ).resolves.toBeNull();
+
+    await expect(repository.leaveOrganization(newOrganization.id, account.user.id)).resolves.toBe(
+      "last_owner",
+    );
+
+    await expect(
+      repository.softDeleteOrganization(newOrganization.id, account.user.id),
+    ).resolves.toBe("deleted");
+    await expect(
+      repository.listDeletedOrganizationsForOwner(account.user.id),
+    ).resolves.toMatchObject({
+      meta: { total: 1 },
+      data: [
+        expect.objectContaining({
+          id: newOrganization.id,
+          name: "Updated Organization",
+          slug: updatedSlug,
+        }),
+      ],
+    });
+
+    await expect(
+      repository.restoreOrganizationByOwner(newOrganization.id, account.user.id),
+    ).resolves.toBe("restored");
+    await expect(repository.leaveOrganization(newOrganization.id, account.user.id)).resolves.toBe(
+      "last_owner",
+    );
+
     await expect(
       repository.softDeleteOrganization(newOrganization.id, account.user.id),
     ).resolves.toBe("deleted");

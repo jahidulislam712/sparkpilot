@@ -1,5 +1,7 @@
 import type {
   CreateOrganizationInput,
+  DeletedOrganizationListResult,
+  DeletedOrganizationResource,
   OrganizationMembershipResource,
   OrganizationResource,
   UpdateOrganizationInput,
@@ -29,6 +31,11 @@ export interface OrganizationRepository {
     organizationId: string,
     actorId: string,
   ): Promise<"restored" | "not_found" | "not_owner" | "expired">;
+  leaveOrganization(
+    organizationId: string,
+    userId: string,
+  ): Promise<"left" | "not_member" | "last_owner">;
+  listDeletedOrganizationsForOwner(ownerId: string): Promise<DeletedOrganizationListResult>;
 }
 
 export class DuplicateOrganizationSlugError extends Error {
@@ -271,6 +278,82 @@ export function createOrganizationRepository(db: DatabaseClient): OrganizationRe
         });
         return "restored";
       });
+    },
+
+    async leaveOrganization(organizationId, userId) {
+      return db.transaction(async (tx) => {
+        const membership = await tx.orm.public.Membership.where({
+          organizationId,
+          userId,
+        })
+          .select("role")
+          .first();
+        if (!membership) {
+          return "not_member";
+        }
+        if (membership.role === MemberRole.OWNER) {
+          const owners = await tx.orm.public.Membership.where({
+            organizationId,
+            role: MemberRole.OWNER,
+          })
+            .select("id")
+            .all();
+          if (owners.length <= 1) {
+            return "last_owner";
+          }
+        }
+
+        await tx.orm.public.Membership.where({
+          organizationId,
+          userId,
+        }).delete();
+        await tx.orm.public.AuditLog.create({
+          organizationId,
+          actorId: userId,
+          actorType: "user",
+          action: "member.left",
+          targetType: "organization",
+          targetId: organizationId,
+          metadata: {},
+          ip: null,
+        });
+        return "left";
+      });
+    },
+
+    async listDeletedOrganizationsForOwner(ownerId) {
+      const memberships = await db.orm.public.Membership.where({
+        userId: ownerId,
+        role: MemberRole.OWNER,
+      })
+        .select("organizationId")
+        .all();
+      const now = Date.now();
+      const organizations: DeletedOrganizationResource[] = [];
+
+      for (const membership of memberships) {
+        const organization = await db.orm.public.Organization.whereUnique({
+          id: membership.organizationId,
+        })
+          .select("id", "name", "slug", "deletedAt", "purgeAfter")
+          .first();
+        if (
+          organization?.deletedAt &&
+          organization.purgeAfter &&
+          organization.purgeAfter.getTime() > now
+        ) {
+          organizations.push({
+            id: organization.id,
+            name: organization.name,
+            slug: organization.slug,
+            deletedAt: organization.deletedAt.toISOString(),
+            purgeAfter: organization.purgeAfter.toISOString(),
+          });
+        }
+      }
+
+      organizations.sort((left, right) => left.deletedAt.localeCompare(right.deletedAt));
+      return { data: organizations, meta: { total: organizations.length } };
     },
   };
 }

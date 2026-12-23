@@ -162,6 +162,8 @@ Optional filters are `status`, `organizationId`, and `type`.
 
 `DELETE /api/v1/orgs/:orgId` requires `ORGANIZATION_DELETE` and soft-deletes the organization for 30 days. Deleted organizations are hidden from member reads.
 `POST /api/v1/orgs/:orgId/restore` allows an owner to restore within the 30-day window. It returns `410 ORGANIZATION_RESTORE_WINDOW_EXPIRED` after that window.
+`GET /api/v1/orgs/deleted/mine` lists recently deleted organizations where the authenticated account is an owner.
+`POST /api/v1/orgs/:orgId/leave` removes the authenticated account from the organization. It returns `409 LAST_OWNER_REQUIRED` when the account is the final owner.
 
 ## Organization members and invitations
 

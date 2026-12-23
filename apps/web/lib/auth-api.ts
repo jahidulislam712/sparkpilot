@@ -2,11 +2,13 @@
 
 import type {
   AuthProfile,
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
   ResendVerificationInput,
   ResetPasswordInput,
+  UpdateProfileInput,
   VerifyEmailInput,
 } from "@sparkpilot/shared";
 
@@ -93,9 +95,29 @@ export function fetchProfile(init?: {
   });
 }
 
+export function updateProfile(input: UpdateProfileInput): Promise<AuthProfile> {
+  return apiFetch<AuthProfile>("/auth/me", {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function changePassword(input: ChangePasswordInput): Promise<void> {
+  return apiFetch<void>("/auth/change-password", {
+    method: "POST",
+    body: input,
+  });
+}
+
 export function logoutAccount(): Promise<void> {
   return apiFetch<void>("/auth/logout", {
     method: "POST",
     skipAuthRefresh: true,
+  });
+}
+
+export function logoutAllDevices(): Promise<void> {
+  return apiFetch<void>("/auth/logout-all", {
+    method: "POST",
   });
 }

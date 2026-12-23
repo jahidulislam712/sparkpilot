@@ -64,6 +64,16 @@ export interface OrganizationMembershipResource extends OrganizationResource {
   role: MemberRoleType;
 }
 
+export interface DeletedOrganizationResource extends OrganizationResource {
+  deletedAt: string;
+  purgeAfter: string;
+}
+
+export interface DeletedOrganizationListResult {
+  data: DeletedOrganizationResource[];
+  meta: { total: number };
+}
+
 export const adminOrganizationParamsSchema = z
   .object({
     id: z.string().trim().min(1).max(128),

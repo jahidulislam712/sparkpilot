@@ -15,6 +15,7 @@ export const queryKeys = {
     mine: () => ["memberships", "mine"] as const,
     // The onboarding inbox spans organizations and stays separate from tenant invitation caches.
     invitations: () => ["memberships", "invitations"] as const,
+    deletedOrganizations: () => ["memberships", "deleted-organizations"] as const,
   },
   invitations: {
     mine: (organizationId: string) => [...tenant(organizationId), "invitations", "mine"] as const,

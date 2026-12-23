@@ -7,6 +7,7 @@ import {
 } from "@sparkpilot/db";
 import type {
   CreateOrganizationInput,
+  DeletedOrganizationListResult,
   OrganizationMembershipResource,
   OrganizationResource,
   UpdateOrganizationInput,
@@ -26,6 +27,8 @@ export interface OrganizationService {
   update(organizationId: string, input: UpdateOrganizationInput): Promise<OrganizationResource>;
   delete(organizationId: string, actorId: string): Promise<void>;
   restore(organizationId: string, actorId: string): Promise<OrganizationResource>;
+  leave(organizationId: string, userId: string): Promise<void>;
+  listDeletedMine(ownerId: string): Promise<DeletedOrganizationListResult>;
 }
 
 const MAX_BASE_LENGTH = 40;
@@ -154,6 +157,24 @@ export function createOrganizationService(repository: OrganizationRepository): O
         throw new AppError(404, "ORGANIZATION_NOT_FOUND", "Organization not found");
       }
       return organization;
+    },
+
+    async leave(organizationId, userId) {
+      const result = await repository.leaveOrganization(organizationId, userId);
+      if (result === "not_member") {
+        throw new AppError(404, "MEMBER_NOT_FOUND", "Organization membership not found");
+      }
+      if (result === "last_owner") {
+        throw new AppError(
+          409,
+          "LAST_OWNER_REQUIRED",
+          "Transfer ownership before leaving this organization",
+        );
+      }
+    },
+
+    async listDeletedMine(ownerId) {
+      return repository.listDeletedOrganizationsForOwner(ownerId);
     },
   };
 }

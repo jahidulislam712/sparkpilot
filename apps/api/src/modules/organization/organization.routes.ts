@@ -151,5 +151,12 @@ export function createOrganizationRouter(
     validate({ params: organizationParamsSchema }),
     controller.restore,
   );
+  router.post(
+    "/:orgId/leave",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    controller.leave,
+  );
+  router.get("/deleted/mine", guards.authenticate, controller.listDeletedMine);
   return router;
 }
