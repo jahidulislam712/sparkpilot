@@ -23,6 +23,14 @@ export interface AuditLogResource {
   createdAt: string;
 }
 
+export const organizationAuditLogQuerySchema = paginationSchema.extend({
+  action: z.string().trim().min(1).max(200).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type OrganizationAuditLogQuery = z.output<typeof organizationAuditLogQuerySchema>;
+
 export const adminAuditLogQuerySchema = paginationSchema.extend({
   organizationId: z.string().trim().min(1).max(128).optional(),
   actorType: z

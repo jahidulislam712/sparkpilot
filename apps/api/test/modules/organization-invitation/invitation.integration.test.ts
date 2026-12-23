@@ -143,6 +143,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
     created.push({ email: ownerInput.email, organizationSlug: ownerOrganization.slug });
 
     const invitationRepository = createOrganizationInvitationRepository(db);
+    const organizationAccessRepository = createOrganizationAccessRepository(db);
     const invitationService = createInvitationService({
       repository: invitationRepository,
       mailer: createMailer({
@@ -162,7 +163,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
         authRepository,
         organization: organizationService,
         invitation: invitationService,
-        organizationAccessRepository: createOrganizationAccessRepository(db),
+        organizationAccessRepository,
       },
     });
     const ownerToken = await bearerToken(owner.user.id);
@@ -238,12 +239,44 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
         .first(),
     ).toEqual({ role: MemberRole.AGENT });
 
+    const expectOwnerAccess = async (stage: string) => {
+      const organization = await db.orm.public.Organization.whereUnique({
+        id: ownerOrganization.id,
+      })
+        .select("id", "status", "deletedAt")
+        .first();
+      expect(organization, `${stage}: organization state`).toEqual({
+        id: ownerOrganization.id,
+        status: "ACTIVE",
+        deletedAt: null,
+      });
+
+      const memberships = await db.orm.public.Membership.where({
+        organizationId: ownerOrganization.id,
+      })
+        .select("userId", "role")
+        .all();
+      expect(memberships, `${stage}: owner membership`).toContainEqual({
+        userId: owner.user.id,
+        role: MemberRole.OWNER,
+      });
+      await expect(
+        organizationAccessRepository.findActiveOrganizationAccess(
+          owner.user.id,
+          ownerOrganization.id,
+        ),
+        `${stage}: owner access lookup`,
+      ).resolves.toEqual({ organization: ownerOrganization, role: MemberRole.OWNER });
+    };
+
+    await expectOwnerAccess("after acceptance");
     const replay = await request(app)
       .post("/api/v1/orgs/invitations/accept")
       .set("Authorization", `Bearer ${inviteeToken}`)
       .send({ token });
     expect(replay.status).toBe(400);
     expect(replay.body.code).toBe("INVALID_INVITATION_TOKEN");
+    await expectOwnerAccess("after replay");
     const listedAfterAcceptance = await request(app)
       .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
       .set("Authorization", `Bearer ${ownerToken}`);

@@ -4,6 +4,12 @@
 const tenant = (organizationId: string) => ["org", organizationId] as const;
 
 type PlatformListFilters = { search: string; page: number };
+type OrganizationAuditFilters = {
+  action: string;
+  from: string;
+  to: string;
+  page: number;
+};
 
 export const queryKeys = {
   auth: {
@@ -23,6 +29,10 @@ export const queryKeys = {
   tenant,
   organizations: {
     detail: (organizationId: string) => [...tenant(organizationId), "detail"] as const,
+  },
+  auditLogs: {
+    list: (organizationId: string, filters: OrganizationAuditFilters) =>
+      [...tenant(organizationId), "audit-logs", "list", filters] as const,
   },
   bots: {
     all: (organizationId: string) => [...tenant(organizationId), "bots"] as const,

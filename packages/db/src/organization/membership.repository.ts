@@ -12,6 +12,7 @@ export interface OrganizationMembershipRepository {
     organizationId: string,
     userId: string,
     input: ChangeOrganizationMemberRoleInput,
+    actorId?: string,
   ): Promise<OrganizationMemberResource | null>;
   removeMember(organizationId: string, userId: string): Promise<boolean>;
 }
@@ -20,6 +21,13 @@ export class LastOrganizationOwnerError extends Error {
   constructor() {
     super("The last organization owner cannot be removed or demoted");
     this.name = "LastOrganizationOwnerError";
+  }
+}
+
+export class OrganizationOwnershipRequiredError extends Error {
+  constructor() {
+    super("Only the organization owner can transfer ownership");
+    this.name = "OrganizationOwnershipRequiredError";
   }
 }
 
@@ -55,7 +63,7 @@ export function createOrganizationMembershipRepository(
         .sort((left, right) => left.name.localeCompare(right.name));
     },
 
-    async changeRole(organizationId, userId, input) {
+    async changeRole(organizationId, userId, input, actorId) {
       return db.transaction(async (tx) => {
         await tx.orm.public.Organization.whereUnique({ id: organizationId })
           .select("id")
@@ -70,6 +78,30 @@ export function createOrganizationMembershipRepository(
           .first();
         if (!target) {
           return null;
+        }
+
+        if (input.role === "OWNER") {
+          if (!actorId) {
+            throw new OrganizationOwnershipRequiredError();
+          }
+          const actor = await tx.orm.public.Membership.where({
+            organizationId,
+            userId: actorId,
+          })
+            .select("id", "role")
+            .first();
+          if (!actor || actor.role !== "OWNER") {
+            throw new OrganizationOwnershipRequiredError();
+          }
+          if (actorId !== userId) {
+            await tx.orm.public.Membership.whereUnique({ id: actor.id }).update({
+              role: "ADMIN",
+            });
+          }
+          await tx.orm.public.Membership.whereUnique({ id: target.id }).update({
+            role: "OWNER",
+          });
+          return { userId, role: "OWNER" };
         }
 
         if (target.role === "OWNER" && input.role !== "OWNER") {

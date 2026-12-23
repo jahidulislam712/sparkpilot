@@ -47,3 +47,19 @@ export function restoreOrganization(orgId: string): Promise<OrganizationResource
     method: "POST",
   });
 }
+
+export function updateOrganization(
+  orgId: string,
+  input: { name: string },
+): Promise<OrganizationResource> {
+  return apiFetch<OrganizationResource>(`/orgs/${encodeURIComponent(orgId)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function deleteOrganization(orgId: string): Promise<void> {
+  return apiFetch<void>(`/orgs/${encodeURIComponent(orgId)}`, {
+    method: "DELETE",
+  });
+}

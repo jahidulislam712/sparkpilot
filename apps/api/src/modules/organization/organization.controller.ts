@@ -11,6 +11,7 @@ import type {
   UpdateOrganizationInput,
   OrganizationMemberParams,
 } from "@sparkpilot/shared";
+import { MemberRole } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody, getValidatedParams } from "../../middleware/validate.js";
@@ -128,6 +129,13 @@ export function createOrganizationController(
   const changeMemberRole: RequestHandler = async (request, response) => {
     const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
     const input = getValidatedBody<ChangeOrganizationMemberRoleInput>(request);
+    if (input.role === MemberRole.OWNER && request.org?.role !== MemberRole.OWNER) {
+      throw new AppError(
+        403,
+        "ORGANIZATION_OWNER_REQUIRED",
+        "Only the organization owner can transfer ownership",
+      );
+    }
     const member = await membershipService.changeRole(
       getOrganizationId(request),
       memberId,

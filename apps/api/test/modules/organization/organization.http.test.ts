@@ -565,7 +565,9 @@ describe("tenant organization routes", () => {
     const owner = createApplication(MemberRole.OWNER);
     const ownerToken = await bearerToken();
     const listed = await request(owner.app)
-      .get(`/api/v1/orgs/${organization.id}/audit-logs?page=1&limit=20`)
+      .get(
+        `/api/v1/orgs/${organization.id}/audit-logs?page=1&limit=20&action=member.role_changed&from=2026-12-01T00%3A00%3A00.000Z&to=2026-12-31T23%3A59%3A59.000Z`,
+      )
       .set("Authorization", `Bearer ${ownerToken}`);
 
     expect(listed.status).toBe(200);
@@ -582,6 +584,20 @@ describe("tenant organization routes", () => {
 
     expect(denied.status).toBe(403);
     expect(agent.auditService.listForOrganization).not.toHaveBeenCalled();
+  });
+
+  it("allows only owners to transfer ownership", async () => {
+    const admin = createApplication(MemberRole.ADMIN);
+    const adminToken = await bearerToken();
+
+    const denied = await request(admin.app)
+      .patch(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: MemberRole.OWNER });
+
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe("ORGANIZATION_OWNER_REQUIRED");
+    expect(admin.membershipService.changeRole).not.toHaveBeenCalled();
   });
 
   it("validates member roles and denies member management without permission", async () => {

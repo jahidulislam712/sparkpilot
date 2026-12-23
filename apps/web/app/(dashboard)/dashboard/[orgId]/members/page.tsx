@@ -55,7 +55,7 @@ function errorDetail(error: unknown): string {
 }
 
 export default function MembersPage() {
-  const { organization } = useOrg();
+  const { organization, role } = useOrg();
   const orgId = organization?.id;
   const queryClient = useQueryClient();
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -78,6 +78,7 @@ export default function MembersPage() {
       changeOrganizationMemberRole(orgId as string, memberId, { role }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.members.list(orgId as string) });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.memberships.mine() });
       toast.success("Member role updated");
     },
     onError: (error) => toast.error(errorDetail(error)),
@@ -165,9 +166,9 @@ export default function MembersPage() {
                 })
               }
             >
-              {Object.values(MemberRole).map((role) => (
-                <option key={role} value={role}>
-                  {role}
+              {[MemberRole.ADMIN, MemberRole.AGENT, MemberRole.VIEWER].map((memberRole) => (
+                <option key={memberRole} value={memberRole}>
+                  {memberRole}
                 </option>
               ))}
             </select>
@@ -183,24 +184,43 @@ export default function MembersPage() {
         id: "actions",
         header: "Actions",
         cell: ({ row }) => (
-          <Can permission={Permission.MEMBERS_REMOVE}>
-            <ConfirmDialog
-              title="Remove member?"
-              description={`Are you sure you want to remove ${row.original.name} from this organization?`}
-              confirmLabel="Remove"
-              destructive
-              onConfirm={() => removeMutation.mutate(row.original.userId)}
-            >
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={removeMutation.isPending}
+          <div className="flex gap-2">
+            {role === MemberRole.OWNER && row.original.role !== MemberRole.OWNER && (
+              <ConfirmDialog
+                title="Make owner?"
+                description={`Transfer ownership to ${row.original.name}? You will become an ADMIN.`}
+                confirmLabel="Make owner"
+                onConfirm={() =>
+                  roleMutation.mutate({
+                    memberId: row.original.userId,
+                    role: MemberRole.OWNER,
+                  })
+                }
               >
-                Remove
-              </Button>
-            </ConfirmDialog>
-          </Can>
+                <Button type="button" variant="outline" size="sm" disabled={roleMutation.isPending}>
+                  Make owner
+                </Button>
+              </ConfirmDialog>
+            )}
+            <Can permission={Permission.MEMBERS_REMOVE}>
+              <ConfirmDialog
+                title="Remove member?"
+                description={`Are you sure you want to remove ${row.original.name} from this organization?`}
+                confirmLabel="Remove"
+                destructive
+                onConfirm={() => removeMutation.mutate(row.original.userId)}
+              >
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={removeMutation.isPending}
+                >
+                  Remove
+                </Button>
+              </ConfirmDialog>
+            </Can>
+          </div>
         ),
       },
     ],

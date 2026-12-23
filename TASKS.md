@@ -295,14 +295,14 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** component tests per role.
 
 ### P7-12 Account settings
-- [ ] `/account` (outside the org shell; user menu: Account, Sign out): name; email read-only with a verified badge; change password; "Sign out of all devices" with confirmation.
-- [ ] My organizations: role, Open, Leave (API `POST /orgs/:orgId/leave`; last OWNER blocked with "transfer ownership first").
-- [ ] Recently deleted organizations (OWNER, within the purge window) with Restore (API: owner-only list endpoint).
+- [x] `/account` (outside the org shell; user menu: Account, Sign out): name; email read-only with a verified badge; change password; "Sign out of all devices" with confirmation.
+- [x] My organizations: role, Open, Leave (API `POST /orgs/:orgId/leave`; last OWNER blocked with "transfer ownership first").
+- [x] Recently deleted organizations (OWNER, within the purge window) with Restore (API: owner-only list endpoint).
 **Test:** leaving the last owner is blocked; leave removes access; restore works inside the window.
 
 ### P7-13 Organization settings
-- [ ] `/dashboard/[orgId]/settings`: name (slug shown as a read-only label); audit log table (OWNER/ADMIN, paginated, filter by action and date); danger zone (OWNER only): delete by typing the org name, showing the restore deadline.
-- [ ] Members UI: "Make owner" with confirmation (promote, then demote yourself) as the ownership-transfer path.
+- [x] `/dashboard/[orgId]/settings`: name (slug shown as a read-only label); audit log table (OWNER/ADMIN, paginated, filter by action and date); danger zone (OWNER only): delete by typing the org name, showing the restore deadline.
+- [x] Members UI: "Make owner" with confirmation (promote, then demote yourself) as the ownership-transfer path.
 **Test:** ADMIN has no danger zone and the API returns 403; delete then restore; audit rows visible.
 
 ### P7-14 State pages and permission UX

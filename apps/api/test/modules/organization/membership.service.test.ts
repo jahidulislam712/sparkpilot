@@ -1,4 +1,8 @@
-import { LastOrganizationOwnerError, type OrganizationMembershipRepository } from "@sparkpilot/db";
+import {
+  LastOrganizationOwnerError,
+  OrganizationOwnershipRequiredError,
+  type OrganizationMembershipRepository,
+} from "@sparkpilot/db";
 import { MemberRole } from "@sparkpilot/shared";
 import { describe, expect, it, vi } from "vitest";
 
@@ -69,6 +73,21 @@ describe("membership service", () => {
     await expect(lastOwner.remove("org-1", "owner")).rejects.toMatchObject({
       statusCode: 409,
       code: "LAST_OWNER_REQUIRED",
+    });
+  });
+
+  it("blocks ownership transfer by an account that is not an owner", async () => {
+    const service = createMembershipService({
+      repository: createRepository({
+        changeRole: vi.fn().mockRejectedValue(new OrganizationOwnershipRequiredError()),
+      }),
+    });
+
+    await expect(
+      service.changeRole("org-1", "user-2", { role: MemberRole.OWNER }, "user-1"),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "ORGANIZATION_OWNER_REQUIRED",
     });
   });
 });

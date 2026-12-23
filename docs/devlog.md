@@ -1,5 +1,10 @@
 # Development log
 
+## P7-13: Organization settings
+
+- Added organization name, audit-log filters, and owner-only deletion by typed confirmation.
+- Added member ownership transfer; only the current owner can transfer, and the old owner becomes an admin.
+
 ## P7-12: Account settings
 
 - Added account profile, password, session, organization leave, and restore controls.

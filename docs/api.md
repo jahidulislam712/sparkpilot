@@ -132,7 +132,7 @@ Errors:
 
 ## Audit logs
 
-`GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination.
+`GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination plus `action`, `from`, and `to` filters.
 Owners and admins can list tenant-sensitive actions such as invitation creation/revocation/acceptance and member role/removal changes.
 
 ## Platform organization administration
@@ -169,6 +169,7 @@ Optional filters are `status`, `organizationId`, and `type`.
 
 Tenant members require `MEMBERS_READ`; invitation creation and revocation require `MEMBERS_INVITE`; role changes require `MEMBERS_CHANGE_ROLE`; removals require `MEMBERS_REMOVE`.
 `GET /api/v1/orgs/:orgId/members` lists direct members. `PATCH /api/v1/orgs/:orgId/members/:memberId` accepts `{ "role": "OWNER" | "ADMIN" | "AGENT" | "VIEWER" }`.
+Role `OWNER` is an ownership-transfer operation: only the current owner may transfer ownership, and the current owner becomes `ADMIN` atomically.
 `DELETE /api/v1/orgs/:orgId/members/:memberId` returns `204`. `GET /api/v1/orgs/:orgId/invitations` lists pending invitations.
 `POST /api/v1/orgs/:orgId/invitations` accepts `{ "email": "...", "role": "ADMIN" | "AGENT" | "VIEWER" }` and returns `201`.
 `DELETE /api/v1/orgs/:orgId/invitations/:invitationId` returns the revoked invitation.
