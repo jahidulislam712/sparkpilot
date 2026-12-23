@@ -158,6 +158,7 @@ export function createApp(
       config.AUTH_RATE_LIMIT_DURATION_SECONDS,
     );
   const invitationRateLimit = createAuthRateLimit();
+  const organizationCreateRateLimit = createAuthRateLimit();
 
   // Apply global rate limiting.
   app.use(globalRateLimit);
@@ -178,6 +179,7 @@ export function createApp(
       services,
       createAuthRateLimit,
       invitationRateLimit,
+      createOrganizationRateLimit: organizationCreateRateLimit,
     },
     dependencies.guards,
   );

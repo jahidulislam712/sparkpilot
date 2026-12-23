@@ -1,6 +1,13 @@
-import { DuplicateOrganizationSlugError, type OrganizationRepository } from "@sparkpilot/db";
+import { randomBytes } from "node:crypto";
+
+import {
+  DuplicateOrganizationSlugError,
+  OrganizationLimitReachedError,
+  type OrganizationRepository,
+} from "@sparkpilot/db";
 import type {
   CreateOrganizationInput,
+  DeletedOrganizationListResult,
   OrganizationMembershipResource,
   OrganizationResource,
   UpdateOrganizationInput,
@@ -20,9 +27,12 @@ export interface OrganizationService {
   update(organizationId: string, input: UpdateOrganizationInput): Promise<OrganizationResource>;
   delete(organizationId: string, actorId: string): Promise<void>;
   restore(organizationId: string, actorId: string): Promise<OrganizationResource>;
+  leave(organizationId: string, userId: string): Promise<void>;
+  listDeletedMine(ownerId: string): Promise<DeletedOrganizationListResult>;
 }
 
 const MAX_BASE_LENGTH = 40;
+const MAX_SLUG_ATTEMPTS = 5;
 const RESERVED_SLUGS = new Set([
   "admin",
   "api",
@@ -53,17 +63,31 @@ export function organizationSlug(name: string): string {
 export function createOrganizationService(repository: OrganizationRepository): OrganizationService {
   return {
     async create(userId, input) {
-      try {
-        return await repository.createOrganization({
-          userId,
-          name: input.name,
-          slug: organizationSlug(input.name),
-        });
-      } catch (error) {
-        if (error instanceof DuplicateOrganizationSlugError) {
-          throw new AppError(409, "ORGANIZATION_SLUG_TAKEN", "Organization slug is already in use");
+      const baseSlug = organizationSlug(input.name);
+      for (let attempt = 0; ; attempt += 1) {
+        const slug = attempt === 0 ? baseSlug : `${baseSlug}-${randomBytes(4).toString("hex")}`;
+        try {
+          return await repository.createOrganization({ userId, name: input.name, slug });
+        } catch (error) {
+          if (error instanceof OrganizationLimitReachedError) {
+            throw new AppError(
+              409,
+              "ORGANIZATION_LIMIT_REACHED",
+              "You can create up to 5 organizations",
+            );
+          }
+          if (error instanceof DuplicateOrganizationSlugError) {
+            if (attempt + 1 < MAX_SLUG_ATTEMPTS) {
+              continue;
+            }
+            throw new AppError(
+              409,
+              "ORGANIZATION_SLUG_TAKEN",
+              "Organization slug is already in use",
+            );
+          }
+          throw error;
         }
-        throw error;
       }
     },
 
@@ -133,6 +157,24 @@ export function createOrganizationService(repository: OrganizationRepository): O
         throw new AppError(404, "ORGANIZATION_NOT_FOUND", "Organization not found");
       }
       return organization;
+    },
+
+    async leave(organizationId, userId) {
+      const result = await repository.leaveOrganization(organizationId, userId);
+      if (result === "not_member") {
+        throw new AppError(404, "MEMBER_NOT_FOUND", "Organization membership not found");
+      }
+      if (result === "last_owner") {
+        throw new AppError(
+          409,
+          "LAST_OWNER_REQUIRED",
+          "Transfer ownership before leaving this organization",
+        );
+      }
+    },
+
+    async listDeletedMine(ownerId) {
+      return repository.listDeletedOrganizationsForOwner(ownerId);
     },
   };
 }

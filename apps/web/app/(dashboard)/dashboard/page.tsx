@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformRole } from "@sparkpilot/shared";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -10,20 +11,31 @@ import { Button } from "../../../components/ui/button";
 import { getLastUsedOrgId } from "../../../lib/last-used-org";
 import { orgPath } from "../../../lib/org-paths";
 import { resolveLandingOrganization } from "../../../lib/org-resolution";
+import { useSession } from "../../../lib/use-session";
 
 export default function DashboardLandingPage() {
   const { status, organizations, retry } = useOrg();
+  const { user, status: sessionStatus } = useSession();
   const router = useRouter();
 
   useEffect(() => {
-    if (status !== "ready") {
+    if (status !== "ready" && status !== "empty") {
       return;
     }
     const target = resolveLandingOrganization(organizations, getLastUsedOrgId());
     if (target) {
       router.replace(orgPath(target.id));
+      return;
     }
-  }, [status, organizations, router]);
+    if (sessionStatus === "loading") {
+      return;
+    }
+    if (user?.platformRole === PlatformRole.PLATFORM_ADMIN) {
+      router.replace("/admin");
+      return;
+    }
+    router.replace("/onboarding");
+  }, [status, organizations, router, sessionStatus, user?.platformRole]);
 
   if (status === "error") {
     return (
@@ -40,11 +52,8 @@ export default function DashboardLandingPage() {
 
   if (status === "empty") {
     return (
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">Welcome to SparkPilot</h1>
-        <p className="text-sm text-muted-foreground">
-          You are not a member of any organization yet. Ask an owner to invite you.
-        </p>
+      <div role="status" className="text-sm text-muted-foreground">
+        Opening your workspace...
       </div>
     );
   }

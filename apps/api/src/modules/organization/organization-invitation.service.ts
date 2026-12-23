@@ -17,6 +17,7 @@ import type {
   AcceptInvitationWithSignupResult,
   CreateOrganizationInvitationInput,
   OrganizationInvitationResource,
+  PendingOrganizationInvitationResource,
   PreviewOrganizationInvitationInput,
   PreviewOrganizationInvitationResult,
 } from "@sparkpilot/shared";
@@ -47,6 +48,8 @@ export interface InvitationService {
     userId: string,
     input: AcceptOrganizationInvitationInput,
   ): Promise<AcceptOrganizationInvitationResult>;
+  listMine(userId: string): Promise<PendingOrganizationInvitationResource[]>;
+  acceptMine(userId: string, invitationId: string): Promise<AcceptOrganizationInvitationResult>;
   preview(input: PreviewOrganizationInvitationInput): Promise<PreviewOrganizationInvitationResult>;
   acceptWithSignup(
     input: AcceptInvitationWithSignupInput,
@@ -181,6 +184,37 @@ export function createInvitationService({
             "INVITATION_ACCOUNT_UNAVAILABLE",
             "A verified, active account is required to accept this invitation",
           );
+        }
+        if (error instanceof OrganizationMemberAlreadyExistsError) {
+          throw new AppError(409, "MEMBER_ALREADY_EXISTS", "User is already a member");
+        }
+        throw error;
+      }
+    },
+
+    async listMine(userId) {
+      return repository.listMineInvitations(userId, new Date());
+    },
+
+    async acceptMine(userId, invitationId) {
+      try {
+        const result = await repository.acceptMineInvitation({
+          invitationId,
+          userId,
+          now: new Date(),
+        });
+        await audit?.record({
+          organizationId: result.organizationId,
+          actorId: userId,
+          action: "invitation.accepted",
+          targetType: "user",
+          targetId: userId,
+          metadata: { role: result.role },
+        });
+        return result;
+      } catch (error) {
+        if (error instanceof OrganizationInvitationUnavailableError) {
+          throw new AppError(404, "INVITATION_NOT_FOUND", "Pending invitation not found");
         }
         if (error instanceof OrganizationMemberAlreadyExistsError) {
           throw new AppError(409, "MEMBER_ALREADY_EXISTS", "User is already a member");

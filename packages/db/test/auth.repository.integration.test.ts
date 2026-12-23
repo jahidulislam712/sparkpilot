@@ -325,6 +325,74 @@ describe.skipIf(!databaseUrl)("account registration transactions", () => {
     ).rejects.toBeInstanceOf(InvalidPasswordResetTokenError);
   });
 
+  it("serializes concurrent password reset, refresh rotation, and session revocation", async () => {
+    const db = getTestDatabase();
+    const input = createInput(randomUUID());
+    created.push(input);
+    const repository = createAuthRepository(db);
+    const account = await repository.register(input);
+    const expiresAt = new Date(Date.now() + 60_000);
+    const resetTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const refreshTokens = Array.from({ length: 3 }, () =>
+      createHash("sha256").update(randomUUID()).digest("hex"),
+    );
+
+    await db.orm.public.User.whereUnique({ id: account.user.id }).update({
+      emailVerifiedAt: new Date(),
+    });
+    for (const tokenHash of refreshTokens) {
+      expect(
+        await repository.createLoginSession({
+          userId: account.user.id,
+          familyId: randomUUID(),
+          tokenHash,
+          expiresAt,
+        }),
+      ).toBe(true);
+    }
+    expect(
+      await repository.createPasswordResetToken({
+        email: input.email,
+        tokenHash: resetTokenHash,
+        expiresAt,
+      }),
+    ).toBe(true);
+
+    const results = await Promise.allSettled([
+      repository.consumePasswordResetToken({
+        tokenHash: resetTokenHash,
+        passwordHash: "concurrently-reset-password",
+      }),
+      repository.rotateRefreshToken({
+        tokenHash: refreshTokens[0]!,
+        replacementTokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        replacementExpiresAt: expiresAt,
+      }),
+      repository.revokeRefreshTokenFamily(refreshTokens[1]!),
+      repository.revokeAllRefreshTokens(refreshTokens[2]!),
+    ]);
+
+    expect(results).toEqual([
+      expect.objectContaining({ status: "fulfilled" }),
+      expect.objectContaining({ status: "fulfilled" }),
+      expect.objectContaining({ status: "fulfilled" }),
+      expect.objectContaining({ status: "fulfilled" }),
+    ]);
+    const user = await db.orm.public.User.whereUnique({ id: account.user.id })
+      .select("passwordHash")
+      .first();
+    const token = await db.orm.public.EmailToken.whereUnique({ tokenHash: resetTokenHash })
+      .select("usedAt")
+      .first();
+    const activeTokens = await db.orm.public.RefreshToken.where({
+      userId: account.user.id,
+      revokedAt: null,
+    }).all();
+    expect(user?.passwordHash).toBe("concurrently-reset-password");
+    expect(token?.usedAt).toBeInstanceOf(Date);
+    expect(activeTokens).toHaveLength(0);
+  });
+
   it("replaces verification tokens with cooldown and daily limits", async () => {
     const db = getTestDatabase();
     const input = createInput(randomUUID());

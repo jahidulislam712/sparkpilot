@@ -21,14 +21,15 @@ export interface UseSessionResult {
 
 // An expired session (refresh rejected with 401/403) is handled globally by the session-expired
 // handler in QueryProvider, so this hook only reports state.
-export function useSession(): UseSessionResult {
+// Public pages pass `optional` so anonymous visitors are not sent to the login page.
+export function useSession({ optional = false } = {}): UseSessionResult {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [signedOut, setSignedOut] = useState(false);
 
   const profile = useQuery({
     queryKey: queryKeys.auth.profile(),
-    queryFn: ({ signal }) => fetchProfile({ signal }),
+    queryFn: ({ signal }) => fetchProfile({ signal, optionalSession: optional }),
     staleTime: 5 * 60_000,
     // Clearing the cache while this hook is still mounted must not refetch the profile.
     enabled: !signedOut,
@@ -40,6 +41,7 @@ export function useSession(): UseSessionResult {
       setSignedOut(true);
       endApiSession();
       clearLastUsedOrgId();
+      sessionStorage.removeItem("sparkpilot.invitation-token");
       router.replace("/login");
       queryClient.clear();
     },

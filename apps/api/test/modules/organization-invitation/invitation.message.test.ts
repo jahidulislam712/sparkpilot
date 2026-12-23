@@ -14,10 +14,10 @@ describe("organization invitation email", () => {
     expect(message.subject).toBe("Invitation to join an organization on SparkPilot");
     expect(message.html).toContain("&lt;Support &amp; &quot;Care&quot;&gt;");
     expect(message.html).toContain(
-      'href="https://app.example.test/accept-invitation?token=secret-token"',
+      'href="https://app.example.test/invitations/accept#token=secret-token"',
     );
     expect(message.text).toContain(
-      "Accept invitation: https://app.example.test/accept-invitation?token=secret-token",
+      "Accept invitation: https://app.example.test/invitations/accept#token=secret-token",
     );
     expect(message.html).not.toContain("<Support");
   });

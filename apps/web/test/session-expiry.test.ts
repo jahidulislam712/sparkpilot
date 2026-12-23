@@ -21,6 +21,16 @@ describe("createSessionExpiredHandler", () => {
     expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fdashboard%2Fbots%3Ftab%3D1");
   });
 
+  it("preserves onboarding and dashboard destinations", () => {
+    const router = { replace: vi.fn() };
+
+    createSessionExpiredHandler(router, () => ({ pathname: "/onboarding", search: "" }))();
+    expect(router.replace).toHaveBeenLastCalledWith("/login?next=%2Fonboarding");
+
+    createSessionExpiredHandler(router, () => ({ pathname: "/dashboard", search: "" }))();
+    expect(router.replace).toHaveBeenLastCalledWith("/login?next=%2Fdashboard");
+  });
+
   it("does not redirect when already on the login page", () => {
     const router = { replace: vi.fn() };
 

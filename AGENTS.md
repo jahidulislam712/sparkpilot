@@ -66,6 +66,7 @@ Reference module: `modules/auth` (copy its structure, not its tenancy).
 - The browser calls the API same-origin through a Next rewrite (`API_ORIGIN`); `NEXT_PUBLIC_API_URL` stays unset by default so cookies are first-party.
 - The active organization comes from the URL (`/dashboard/[orgId]/...`) and is verified against the user's memberships; localStorage only remembers the last-used org. Query keys never share cache between orgs.
 - Forms use React Hook Form with Zod schemas from `@sparkpilot/shared`. Mutations that show inline errors set `meta: { silent: true }`.
+- apps/web never imports the API env module or @sparkpilot/db; it has its own lib/env.ts with defaults so the Docker build needs no API variables.
 - `<Can>` / `useCan` are UI hints only; the API enforces permissions. Route protection in the proxy and layout is an optimistic marker-cookie check; the API validates the session.
 - Redirect targets (`next`) must pass `getSafeRedirectPath`. Tokens never go in query strings, localStorage or logs.
 

@@ -4,6 +4,12 @@
 const tenant = (organizationId: string) => ["org", organizationId] as const;
 
 type PlatformListFilters = { search: string; page: number };
+type OrganizationAuditFilters = {
+  action: string;
+  from: string;
+  to: string;
+  page: number;
+};
 
 export const queryKeys = {
   auth: {
@@ -13,10 +19,20 @@ export const queryKeys = {
   // The user's own memberships. Not tenant data: it spans organizations.
   memberships: {
     mine: () => ["memberships", "mine"] as const,
+    // The onboarding inbox spans organizations and stays separate from tenant invitation caches.
+    invitations: () => ["memberships", "invitations"] as const,
+    deletedOrganizations: () => ["memberships", "deleted-organizations"] as const,
+  },
+  invitations: {
+    mine: (organizationId: string) => [...tenant(organizationId), "invitations", "mine"] as const,
   },
   tenant,
   organizations: {
     detail: (organizationId: string) => [...tenant(organizationId), "detail"] as const,
+  },
+  auditLogs: {
+    list: (organizationId: string, filters: OrganizationAuditFilters) =>
+      [...tenant(organizationId), "audit-logs", "list", filters] as const,
   },
   bots: {
     all: (organizationId: string) => [...tenant(organizationId), "bots"] as const,

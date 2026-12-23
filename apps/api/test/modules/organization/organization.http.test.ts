@@ -53,6 +53,11 @@ function createApplication(role = MemberRole.OWNER) {
     update: vi.fn().mockResolvedValue({ ...organization, name: "Updated Organization" }),
     delete: vi.fn().mockResolvedValue(undefined),
     restore: vi.fn().mockResolvedValue(organization),
+    leave: vi.fn().mockResolvedValue(undefined),
+    listDeletedMine: vi.fn().mockResolvedValue({
+      data: [],
+      meta: { total: 0 },
+    }),
   };
   const organizationAccessRepository = {
     findActiveOrganizationAccess: vi.fn(async (userId: string, organizationId: string) =>
@@ -80,10 +85,25 @@ function createApplication(role = MemberRole.OWNER) {
       organizationId: organization.id,
       role: MemberRole.AGENT,
     }),
+    listMine: vi.fn().mockResolvedValue([
+      {
+        id: "invitation-1",
+        organizationId: organization.id,
+        organizationName: organization.name,
+        role: MemberRole.AGENT,
+        expiresAt: "2026-12-16T00:00:00.000Z",
+        createdAt: "2026-12-09T00:00:00.000Z",
+      },
+    ]),
+    acceptMine: vi.fn().mockResolvedValue({
+      organizationId: organization.id,
+      role: MemberRole.AGENT,
+    }),
     preview: vi.fn().mockResolvedValue({
       organizationName: organization.name,
       email: "agent@example.test",
       accountExists: false,
+      role: MemberRole.AGENT,
     }),
     acceptWithSignup: vi.fn(),
   };
@@ -151,6 +171,48 @@ async function bearerToken(userId = "user-1"): Promise<string> {
 afterAll(() => database.close());
 
 describe("organization collection routes", () => {
+  it("lists pending invitations for the authenticated user", async () => {
+    const { app, invitationService } = createApplication();
+    const token = await bearerToken();
+
+    const response = await request(app)
+      .get("/api/v1/orgs/invitations/mine")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(invitationService.listMine).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns no pending invitations for an unverified or unavailable account", async () => {
+    const { app, invitationService } = createApplication();
+    vi.mocked(invitationService.listMine).mockResolvedValue([]);
+    const token = await bearerToken();
+
+    const response = await request(app)
+      .get("/api/v1/orgs/invitations/mine")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: [], meta: { total: 0 } });
+  });
+
+  it("accepts a pending invitation by id", async () => {
+    const { app, invitationService } = createApplication();
+    const token = await bearerToken();
+
+    const response = await request(app)
+      .post("/api/v1/orgs/invitations/invitation-1/accept")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      organizationId: organization.id,
+      role: MemberRole.AGENT,
+    });
+    expect(invitationService.acceptMine).toHaveBeenCalledWith("user-1", "invitation-1");
+  });
+
   it("previews an invitation without Authorization", async () => {
     const { app, invitationService } = createApplication();
     const response = await request(app)
@@ -298,6 +360,24 @@ describe("tenant organization routes", () => {
     expect(denied.status).toBe(403);
     expect(denied.body.code).toBe("PERMISSION_DENIED");
     expect(admin.organizationService.delete).not.toHaveBeenCalled();
+  });
+
+  it("leaves an organization and lists recently deleted organizations for the owner", async () => {
+    const owner = createApplication(MemberRole.OWNER);
+    const token = await bearerToken();
+
+    const leave = await request(owner.app)
+      .post(`/api/v1/orgs/${organization.id}/leave`)
+      .set("Authorization", `Bearer ${token}`);
+    const deleted = await request(owner.app)
+      .get("/api/v1/orgs/deleted/mine")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(leave.status).toBe(204);
+    expect(owner.organizationService.leave).toHaveBeenCalledWith(organization.id, "user-1");
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({ data: [], meta: { total: 0 } });
+    expect(owner.organizationService.listDeletedMine).toHaveBeenCalledWith("user-1");
   });
 
   it("rejects cross-organization requests and denies updates without permission", async () => {
@@ -485,7 +565,9 @@ describe("tenant organization routes", () => {
     const owner = createApplication(MemberRole.OWNER);
     const ownerToken = await bearerToken();
     const listed = await request(owner.app)
-      .get(`/api/v1/orgs/${organization.id}/audit-logs?page=1&limit=20`)
+      .get(
+        `/api/v1/orgs/${organization.id}/audit-logs?page=1&limit=20&action=member.role_changed&from=2026-12-01T00%3A00%3A00.000Z&to=2026-12-31T23%3A59%3A59.000Z`,
+      )
       .set("Authorization", `Bearer ${ownerToken}`);
 
     expect(listed.status).toBe(200);
@@ -502,6 +584,20 @@ describe("tenant organization routes", () => {
 
     expect(denied.status).toBe(403);
     expect(agent.auditService.listForOrganization).not.toHaveBeenCalled();
+  });
+
+  it("allows only owners to transfer ownership", async () => {
+    const admin = createApplication(MemberRole.ADMIN);
+    const adminToken = await bearerToken();
+
+    const denied = await request(admin.app)
+      .patch(`/api/v1/orgs/${organization.id}/members/user-2`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: MemberRole.OWNER });
+
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe("ORGANIZATION_OWNER_REQUIRED");
+    expect(admin.membershipService.changeRole).not.toHaveBeenCalled();
   });
 
   it("validates member roles and denies member management without permission", async () => {

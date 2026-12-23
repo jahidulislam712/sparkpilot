@@ -88,7 +88,7 @@ async function waitForInvitationToken(email: string): Promise<string> {
     if (response.ok) {
       const body = await response.text();
       const actionUrl = body.match(/Accept invitation: (\S+)/)?.[1];
-      const token = actionUrl ? new URL(actionUrl).searchParams.get("token") : null;
+      const token = actionUrl ? new URL(actionUrl).hash.replace(/^#token=/, "") : null;
       if (!token) {
         throw new Error("Mailpit invitation email did not include an action link");
       }
@@ -143,6 +143,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
     created.push({ email: ownerInput.email, organizationSlug: ownerOrganization.slug });
 
     const invitationRepository = createOrganizationInvitationRepository(db);
+    const organizationAccessRepository = createOrganizationAccessRepository(db);
     const invitationService = createInvitationService({
       repository: invitationRepository,
       mailer: createMailer({
@@ -162,7 +163,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
         authRepository,
         organization: organizationService,
         invitation: invitationService,
-        organizationAccessRepository: createOrganizationAccessRepository(db),
+        organizationAccessRepository,
       },
     });
     const ownerToken = await bearerToken(owner.user.id);
@@ -185,9 +186,30 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       6 * 24 * 60 * 60 * 1000,
     );
 
+    const inviteePending = await request(app)
+      .get("/api/v1/orgs/invitations/mine")
+      .set("Authorization", `Bearer ${await bearerToken(invitee.user.id)}`);
+    expect(inviteePending.status).toBe(200);
+    expect(inviteePending.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: storedInvitation?.id,
+          organizationId: ownerOrganization.id,
+          organizationName: "Invitation Owner Organization",
+        }),
+      ]),
+    );
+
+    const wrongUserAcceptance = await request(app)
+      .post(`/api/v1/orgs/invitations/${storedInvitation?.id}/accept`)
+      .set("Authorization", `Bearer ${await bearerToken(revokedInvitee.user.id)}`);
+    expect(wrongUserAcceptance.status).toBe(404);
+    expect(wrongUserAcceptance.body.code).toBe("INVITATION_NOT_FOUND");
+
     const listed = await request(app)
       .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
       .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
     expect(listed.body.data).toHaveLength(1);
 
     const wrongAccountToken = await bearerToken(revokedInvitee.user.id);
@@ -217,19 +239,49 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
         .first(),
     ).toEqual({ role: MemberRole.AGENT });
 
+    const expectOwnerAccess = async (stage: string) => {
+      const organization = await db.orm.public.Organization.whereUnique({
+        id: ownerOrganization.id,
+      })
+        .select("id", "status", "deletedAt")
+        .first();
+      expect(organization, `${stage}: organization state`).toEqual({
+        id: ownerOrganization.id,
+        status: "ACTIVE",
+        deletedAt: null,
+      });
+
+      const memberships = await db.orm.public.Membership.where({
+        organizationId: ownerOrganization.id,
+      })
+        .select("userId", "role")
+        .all();
+      expect(memberships, `${stage}: owner membership`).toContainEqual({
+        userId: owner.user.id,
+        role: MemberRole.OWNER,
+      });
+      await expect(
+        organizationAccessRepository.findActiveOrganizationAccess(
+          owner.user.id,
+          ownerOrganization.id,
+        ),
+        `${stage}: owner access lookup`,
+      ).resolves.toEqual({ organization: ownerOrganization, role: MemberRole.OWNER });
+    };
+
+    await expectOwnerAccess("after acceptance");
     const replay = await request(app)
       .post("/api/v1/orgs/invitations/accept")
       .set("Authorization", `Bearer ${inviteeToken}`)
       .send({ token });
     expect(replay.status).toBe(400);
     expect(replay.body.code).toBe("INVALID_INVITATION_TOKEN");
-    expect(
-      (
-        await request(app)
-          .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
-          .set("Authorization", `Bearer ${ownerToken}`)
-      ).body.data,
-    ).toHaveLength(0);
+    await expectOwnerAccess("after replay");
+    const listedAfterAcceptance = await request(app)
+      .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listedAfterAcceptance.status, JSON.stringify(listedAfterAcceptance.body)).toBe(200);
+    expect(listedAfterAcceptance.body).toEqual({ data: [], meta: { total: 0 } });
 
     const secondInvite = await request(app)
       .post(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
@@ -247,12 +299,10 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .send({ token: revokedToken });
     expect(revokedAcceptance.status).toBe(400);
     expect(revokedAcceptance.body.code).toBe("INVALID_INVITATION_TOKEN");
-    expect(
-      (
-        await request(app)
-          .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
-          .set("Authorization", `Bearer ${ownerToken}`)
-      ).body.data,
-    ).toHaveLength(0);
+    const listedAfterRevocation = await request(app)
+      .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listedAfterRevocation.status, JSON.stringify(listedAfterRevocation.body)).toBe(200);
+    expect(listedAfterRevocation.body).toEqual({ data: [], meta: { total: 0 } });
   }, 30_000);
 });

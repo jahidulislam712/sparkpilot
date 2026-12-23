@@ -6,7 +6,7 @@ import { loginSchema, type LoginInput } from "@sparkpilot/shared";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { AuthField } from "../../../components/auth/auth-field";
@@ -44,6 +44,7 @@ export default function LoginPage() {
     register,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -52,6 +53,13 @@ export default function LoginPage() {
       password: "",
     },
   });
+
+  useEffect(() => {
+    const email = new URLSearchParams(window.location.search).get("email");
+    if (email) {
+      setValue("email", email);
+    }
+  }, [setValue]);
 
   const loginMutation = useMutation({
     mutationFn: loginAccount,

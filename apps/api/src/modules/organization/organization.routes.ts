@@ -8,6 +8,7 @@ import {
   createOrganizationInvitationSchema,
   organizationParamsSchema,
   organizationInvitationParamsSchema,
+  organizationInvitationIdParamsSchema,
   organizationMemberParamsSchema,
   Permission,
   previewOrganizationInvitationSchema,
@@ -20,6 +21,7 @@ export interface OrganizationGuards {
   loadOrganization: RequestHandler;
   requirePermission: (permission: Permission) => RequestHandler;
   invitationRateLimit?: RequestHandler;
+  createOrganizationRateLimit?: RequestHandler;
 }
 
 export function createOrganizationRouter(
@@ -28,11 +30,14 @@ export function createOrganizationRouter(
 ): Router {
   const router = Router();
   const invitationRateLimit = guards.invitationRateLimit ?? ((_request, _response, next) => next());
+  const createOrganizationRateLimit =
+    guards.createOrganizationRateLimit ?? ((_request, _response, next) => next());
 
   router.get("/", guards.authenticate, controller.listMine);
   router.post(
     "/",
     guards.authenticate,
+    createOrganizationRateLimit,
     validate({ body: createOrganizationSchema }),
     controller.create,
   );
@@ -42,6 +47,13 @@ export function createOrganizationRouter(
     guards.authenticate,
     validate({ body: acceptOrganizationInvitationSchema }),
     controller.acceptInvitation,
+  );
+  router.get("/invitations/mine", guards.authenticate, controller.listMineInvitations);
+  router.post(
+    "/invitations/:invitationId/accept",
+    guards.authenticate,
+    validate({ params: organizationInvitationIdParamsSchema }),
+    controller.acceptMineInvitation,
   );
   router.post(
     "/invitations/preview",
@@ -139,5 +151,12 @@ export function createOrganizationRouter(
     validate({ params: organizationParamsSchema }),
     controller.restore,
   );
+  router.post(
+    "/:orgId/leave",
+    guards.authenticate,
+    validate({ params: organizationParamsSchema }),
+    controller.leave,
+  );
+  router.get("/deleted/mine", guards.authenticate, controller.listDeletedMine);
   return router;
 }

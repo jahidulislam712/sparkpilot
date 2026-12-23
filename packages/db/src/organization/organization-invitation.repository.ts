@@ -3,6 +3,7 @@ import type {
   AcceptInvitationWithSignupAccountResult,
   CreateOrganizationInvitationInput,
   OrganizationInvitationResource,
+  PendingOrganizationInvitationResource,
   PreviewOrganizationInvitationResult,
 } from "@sparkpilot/shared";
 
@@ -34,6 +35,12 @@ export interface PreviewOrganizationInvitationRepositoryInput {
   now: Date;
 }
 
+export interface AcceptMineOrganizationInvitationRepositoryInput {
+  invitationId: string;
+  userId: string;
+  now: Date;
+}
+
 export interface OrganizationInvitationRepository {
   createInvitation(
     input: CreateOrganizationInvitationRepositoryInput,
@@ -56,6 +63,10 @@ export interface OrganizationInvitationRepository {
   acceptInvitationWithSignup(
     input: AcceptInvitationWithSignupRepositoryInput,
   ): Promise<AcceptInvitationWithSignupAccountResult>;
+  listMineInvitations(userId: string, now: Date): Promise<PendingOrganizationInvitationResource[]>;
+  acceptMineInvitation(
+    input: AcceptMineOrganizationInvitationRepositoryInput,
+  ): Promise<AcceptOrganizationInvitationResult>;
 }
 
 export class OrganizationMemberAlreadyExistsError extends Error {
@@ -316,7 +327,7 @@ export function createOrganizationInvitationRepository(
         const invitation = await tx.orm.public.Invitation.whereUnique({
           tokenHash: input.tokenHash,
         })
-          .select("organizationId", "email", "expiresAt", "acceptedAt", "revokedAt")
+          .select("organizationId", "email", "role", "expiresAt", "acceptedAt", "revokedAt")
           .forUpdate()
           .first();
 
@@ -347,6 +358,7 @@ export function createOrganizationInvitationRepository(
           organizationName: organization.name,
           email: invitation.email,
           accountExists: user !== null,
+          role: invitation.role,
         };
       });
     },
@@ -419,6 +431,110 @@ export function createOrganizationInvitationRepository(
         }
         throw error;
       }
+    },
+
+    async listMineInvitations(userId, now) {
+      const user = await db.orm.public.User.whereUnique({ id: userId })
+        .select("email", "emailVerifiedAt", "disabledAt")
+        .first();
+      if (!user || !user.emailVerifiedAt || user.disabledAt) {
+        return [];
+      }
+
+      const invitations = await db.orm.public.Invitation.where({
+        email: user.email,
+        acceptedAt: null,
+        revokedAt: null,
+      })
+        .select("id", "organizationId", "role", "expiresAt", "createdAt")
+        .all();
+
+      const pending: PendingOrganizationInvitationResource[] = [];
+      for (const invitation of invitations) {
+        if (invitation.expiresAt <= now) {
+          continue;
+        }
+        const organization = await db.orm.public.Organization.whereUnique({
+          id: invitation.organizationId,
+        })
+          .select("name", "status", "deletedAt")
+          .first();
+        if (!organization || organization.status !== "ACTIVE" || organization.deletedAt) {
+          continue;
+        }
+        pending.push({
+          id: invitation.id,
+          organizationId: invitation.organizationId,
+          organizationName: organization.name,
+          role: invitation.role,
+          expiresAt: invitation.expiresAt.toISOString(),
+          createdAt: invitation.createdAt.toISOString(),
+        });
+      }
+      return pending.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+    },
+
+    async acceptMineInvitation(input) {
+      return db.transaction(async (tx) => {
+        const invitation = await tx.orm.public.Invitation.whereUnique({
+          id: input.invitationId,
+        })
+          .select("id", "organizationId", "email", "role", "expiresAt", "acceptedAt", "revokedAt")
+          .forUpdate()
+          .first();
+
+        const user = await tx.orm.public.User.whereUnique({ id: input.userId })
+          .select("email", "emailVerifiedAt", "disabledAt")
+          .forUpdate()
+          .first();
+
+        if (
+          !invitation ||
+          !user ||
+          !user.emailVerifiedAt ||
+          user.disabledAt ||
+          user.email !== invitation.email ||
+          invitation.expiresAt <= input.now ||
+          invitation.acceptedAt ||
+          invitation.revokedAt
+        ) {
+          throw new OrganizationInvitationUnavailableError();
+        }
+
+        const organization = await tx.orm.public.Organization.whereUnique({
+          id: invitation.organizationId,
+        })
+          .select("status", "deletedAt")
+          .forUpdate()
+          .first();
+        if (!organization || organization.status !== "ACTIVE" || organization.deletedAt) {
+          throw new OrganizationInvitationUnavailableError();
+        }
+
+        const membership = await tx.orm.public.Membership.where({
+          userId: input.userId,
+          organizationId: invitation.organizationId,
+        })
+          .select("id")
+          .first();
+        if (membership) {
+          throw new OrganizationMemberAlreadyExistsError();
+        }
+
+        await tx.orm.public.Membership.create({
+          userId: input.userId,
+          organizationId: invitation.organizationId,
+          role: invitation.role,
+        });
+        await tx.orm.public.Invitation.whereUnique({ id: invitation.id }).update({
+          acceptedAt: input.now,
+        });
+
+        return {
+          organizationId: invitation.organizationId,
+          role: invitation.role,
+        };
+      });
     },
   };
 }

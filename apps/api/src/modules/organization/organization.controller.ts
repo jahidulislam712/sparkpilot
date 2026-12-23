@@ -11,6 +11,7 @@ import type {
   UpdateOrganizationInput,
   OrganizationMemberParams,
 } from "@sparkpilot/shared";
+import { MemberRole } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
 import { getValidatedBody, getValidatedParams } from "../../middleware/validate.js";
@@ -27,6 +28,8 @@ export interface OrganizationController {
   update: RequestHandler;
   delete: RequestHandler;
   restore: RequestHandler;
+  leave: RequestHandler;
+  listDeletedMine: RequestHandler;
   listMembers: RequestHandler;
   changeMemberRole: RequestHandler;
   removeMember: RequestHandler;
@@ -34,6 +37,8 @@ export interface OrganizationController {
   listInvitations: RequestHandler;
   revokeInvitation: RequestHandler;
   acceptInvitation: RequestHandler;
+  listMineInvitations: RequestHandler;
+  acceptMineInvitation: RequestHandler;
   previewInvitation: RequestHandler;
   acceptInvitationWithSignup: RequestHandler;
 }
@@ -105,6 +110,17 @@ export function createOrganizationController(
     response.status(200).json(organization);
   };
 
+  const leave: RequestHandler = async (request, response) => {
+    const { orgId } = getValidatedParams<{ orgId: string }>(request);
+    await service.leave(orgId, getUserId(request));
+    response.status(204).send();
+  };
+
+  const listDeletedMine: RequestHandler = async (request, response) => {
+    const result = await service.listDeletedMine(getUserId(request));
+    response.status(200).json(result);
+  };
+
   const listMembers: RequestHandler = async (request, response) => {
     const result = await membershipService.list(getOrganizationId(request));
     response.status(200).json(result);
@@ -113,6 +129,13 @@ export function createOrganizationController(
   const changeMemberRole: RequestHandler = async (request, response) => {
     const { memberId } = getValidatedParams<OrganizationMemberParams>(request);
     const input = getValidatedBody<ChangeOrganizationMemberRoleInput>(request);
+    if (input.role === MemberRole.OWNER && request.org?.role !== MemberRole.OWNER) {
+      throw new AppError(
+        403,
+        "ORGANIZATION_OWNER_REQUIRED",
+        "Only the organization owner can transfer ownership",
+      );
+    }
     const member = await membershipService.changeRole(
       getOrganizationId(request),
       memberId,
@@ -160,6 +183,17 @@ export function createOrganizationController(
     response.status(200).json(result);
   };
 
+  const listMineInvitations: RequestHandler = async (request, response) => {
+    const data = await invitationService.listMine(getUserId(request));
+    response.status(200).json({ data, meta: { total: data.length } });
+  };
+
+  const acceptMineInvitation: RequestHandler = async (request, response) => {
+    const { invitationId } = getValidatedParams<{ invitationId: string }>(request);
+    const result = await invitationService.acceptMine(getUserId(request), invitationId);
+    response.status(200).json(result);
+  };
+
   const previewInvitation: RequestHandler = async (request, response) => {
     const input = getValidatedBody<PreviewOrganizationInvitationInput>(request);
     response.status(200).json(await invitationService.preview(input));
@@ -183,6 +217,8 @@ export function createOrganizationController(
     update,
     delete: deleteOrganization,
     restore,
+    leave,
+    listDeletedMine,
     listMembers,
     changeMemberRole,
     removeMember,
@@ -190,6 +226,8 @@ export function createOrganizationController(
     listInvitations,
     revokeInvitation,
     acceptInvitation,
+    listMineInvitations,
+    acceptMineInvitation,
     previewInvitation,
     acceptInvitationWithSignup,
   };

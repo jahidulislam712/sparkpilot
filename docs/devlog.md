@@ -1,5 +1,61 @@
 # Development log
 
+## Web image configuration
+
+- Moved dashboard environment validation and tests into the web app.
+- Restricted web imports of API configuration and database packages.
+
+## Organization route test
+
+- Fixed the cached-membership test to resolve the subsequent suspension check.
+- Kept the delayed membership response and verified the unknown organization lookup.
+
+## P7-17: Marketing site
+
+- Added landing, pricing, Terms, and Privacy pages with footer navigation and signed-in dashboard action.
+- Added sitemap and robots metadata plus Playwright coverage for public page links and console errors.
+
+## P7-14: State pages and permission UX
+
+- Added forbidden, suspended, offline, read-only, loading, and global error states.
+- Added suspended organization API errors and direct-write URL permission checks.
+
+## Password reset concurrency
+
+- Lock users before email and refresh tokens during auth transactions to avoid conflicting lock orders.
+- Restrict password-reset integration cleanup to the test account and cover concurrent session revocation.
+
+## P7-13: Organization settings
+
+- Added organization name, audit-log filters, and owner-only deletion by typed confirmation.
+- Added member ownership transfer; only the current owner can transfer, and the old owner becomes an admin.
+
+## P7-12: Account settings
+
+- Added account profile, password, session, organization leave, and restore controls.
+- Added owner-only deleted organization listing and last-owner leave protection.
+
+## P7-11: Organization overview
+
+- Added a role-aware organization overview with member count, quick actions, inbox access, and a read-only summary.
+- Added first-action empty states for members and pending invitations.
+
+## P7-06: Confirmation dialogs
+
+- Added a shared accessible AlertDialog wrapper with confirm and cancel coverage.
+- Confirmed member removal, platform-admin sign-out, and organization restore; added a Playwright member-removal flow.
+
+## P7-10: Pending invitations
+
+- Added verified-user pending invitation listing and accept-by-id transaction.
+- Added onboarding invitation cards and topbar invitation badge with accept actions.
+
+## P7-09: Invitation accept pages
+
+- Fixed anonymous visitors being redirected from the invitation page to login: its session check is now optional.
+- Added fragment-based invitation links and previewed organization, role, account, and token state.
+- Added signup, signed-in accept, signed-out login, wrong-account sign-out, and unavailable states.
+
 ## P1-02: API image security
 
 - Require Alpine BusyBox runtime packages at version `1.37.0-r34` or newer.
@@ -129,6 +185,7 @@
 ## P4-01: Registration and organization bootstrap
 
 - Added validated registration with normalized email, Argon2id hashing, and separate route, controller, and service layers.
+- Registration creates only a user; organizations now start on `/onboarding` and are created separately.
 - Injected one startup database client into API services and readiness checks; closed it on shutdown.
 
 ## Invitation signup
@@ -273,8 +330,13 @@
 ## P7-05: Organization context and `<Can>`
 
 - Added `OrgProvider`/`useOrg` (memberships from `GET /orgs`), an org switcher in the topbar, and `<Can>`/`useCan` backed by the shared `can()` matrix; unknown role denies by default.
-- The active organization is a stored preference, validated against the API's membership list on every load and cleared on sign-out; tenant query keys already include `orgId`, so switching never mixes cached data.
+- The active organization is a stored preference, validated against the API's membership list on every load and cleared on sign-out; `/dashboard` falls back to the last org, first membership, platform admin console, or onboarding.
 - Dashboard navigation hides Members and Settings from roles without `members:read` / `organization:update`. Playwright proves a VIEWER sees no write navigation and that forged invite/update calls still return 403.
+
+## P7-08: Onboarding and organization creation
+
+- Added `/onboarding` with organization creation, empty-membership guidance, switcher entry point, and admin-console routing.
+- Enforced 5 owned organizations per user and a dedicated create-route limiter; owner creation stays transactional.
 
 ## URL-based organization
 
@@ -284,6 +346,7 @@
 
 ## Organization route review fixes
 
+- Retry organization slug collisions with a short random suffix, while retaining the per-user limit.
 - Confirm unknown organizations with a successful fresh membership fetch; failed checks offer retry within the dashboard shell.
 - Preserve the first section on organization switches and remember direct visits to confirmed organizations.
 

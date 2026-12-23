@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 import {
@@ -9,6 +11,187 @@ import {
 } from "./helpers";
 
 test.describe("organization context and permissions", () => {
+  test("accepts an invitation with signup and joins the organization", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Invitation Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Invitation Signup Org");
+    const inviteeEmail = `invitee-${randomUUID()}@example.test`;
+
+    const invitation = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: inviteeEmail, role: "AGENT" },
+    });
+    expect(invitation.status()).toBe(201);
+
+    const invitationUrl = await waitForEmailActionUrl(inviteeEmail, "Accept invitation");
+    const inviteeContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const inviteePage = await inviteeContext.newPage();
+    await inviteePage.goto(invitationUrl);
+
+    await expect(
+      inviteePage.getByRole("heading", { name: "Create account to join" }),
+    ).toBeVisible();
+    await expect(inviteePage.getByLabel("Email")).toHaveValue(inviteeEmail);
+    await inviteePage.getByLabel("Full name").fill("Invitation Invitee");
+    await inviteePage.getByLabel("Password", { exact: true }).fill("correct horse battery");
+    await inviteePage.getByRole("button", { name: "Join Invitation Signup Org" }).click();
+
+    await expect(inviteePage).toHaveURL(`/dashboard/${organization.id}`);
+    await inviteeContext.close();
+  });
+
+  test("shows wrong-account state and unavailable state for revoked invitations", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Wrong Account Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Wrong Account Org");
+
+    const inviteeContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const inviteePage = await inviteeContext.newPage();
+    const invitee = await registerVerifiedUser(inviteePage, "Invited Viewer");
+    await signInThroughUi(inviteePage, invitee.email, invitee.password);
+
+    const invited = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: invitee.email, role: "VIEWER" },
+    });
+    expect(invited.status()).toBe(201);
+    const invitation = (await invited.json()) as { id: string };
+    const invitationUrl = await waitForEmailActionUrl(invitee.email, "Accept invitation");
+
+    const wrongContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const wrongPage = await wrongContext.newPage();
+    const wrong = await registerVerifiedUser(wrongPage, "Wrong Viewer");
+    await signInThroughUi(wrongPage, wrong.email, wrong.password);
+    await wrongPage.goto(invitationUrl);
+    await expect(wrongPage.getByRole("heading", { name: "Wrong account" })).toBeVisible();
+    await expect(wrongPage.getByText(new RegExp(invitee.email))).toBeVisible();
+    await wrongPage.getByRole("button", { name: "Sign out" }).click();
+
+    await page.request.delete(`/api/v1/orgs/${organization.id}/invitations/${invitation.id}`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    await inviteePage.goto(invitationUrl);
+    await expect(
+      inviteePage.getByRole("heading", { name: "Invitation unavailable" }),
+    ).toBeVisible();
+
+    await wrongContext.close();
+    await inviteeContext.close();
+  });
+
+  test("accepts an invitation as the matching signed-in account", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Matching Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Matching Invitation Org");
+
+    const inviteeContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const inviteePage = await inviteeContext.newPage();
+    const invitee = await registerVerifiedUser(inviteePage, "Matching Invitee");
+    await signInThroughUi(inviteePage, invitee.email, invitee.password);
+
+    const invited = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: invitee.email, role: "ADMIN" },
+    });
+    expect(invited.status()).toBe(201);
+
+    const invitationUrl = await waitForEmailActionUrl(invitee.email, "Accept invitation");
+    await inviteePage.goto(invitationUrl);
+    await expect(
+      inviteePage.getByRole("heading", { name: "Join Matching Invitation Org" }),
+    ).toBeVisible();
+    await inviteePage.getByRole("button", { name: "Join Matching Invitation Org" }).click();
+    await expect(inviteePage).toHaveURL(`/dashboard/${organization.id}`);
+
+    await inviteeContext.close();
+  });
+
+  test("confirms member removal before changing organization access", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Removal Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Removal Confirmation Org");
+
+    const memberContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const memberPage = await memberContext.newPage();
+    const member = await registerVerifiedUser(memberPage, "Removal Target");
+    const memberToken = await loginForAccessToken(memberPage, member.email, member.password);
+    const invited = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: member.email, role: "AGENT" },
+    });
+    expect(invited.status()).toBe(201);
+
+    const invitationUrl = await waitForEmailActionUrl(member.email, "Accept invitation");
+    const invitationToken = new URL(invitationUrl).hash.replace(/^#token=/, "");
+    expect(invitationToken).toBeTruthy();
+    const accepted = await memberPage.request.post("/api/v1/orgs/invitations/accept", {
+      headers: { authorization: `Bearer ${memberToken}` },
+      data: { token: invitationToken },
+    });
+    expect(accepted.status()).toBe(200);
+
+    await signInThroughUi(page, owner.email, owner.password);
+    await page.goto(`/dashboard/${organization.id}/members`);
+    const memberRow = page.getByRole("row").filter({ hasText: member.email });
+    await expect(memberRow).toBeVisible();
+
+    await memberRow.getByRole("button", { name: "Remove" }).click();
+    const confirmation = page.getByRole("alertdialog");
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(memberRow).toBeVisible();
+
+    await memberRow.getByRole("button", { name: "Remove" }).click();
+    await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(memberRow).toHaveCount(0);
+
+    await memberContext.close();
+  });
+
+  test("allows organizations with the same name", async ({ page }) => {
+    const user = await registerVerifiedUser(page);
+    const token = await loginForAccessToken(page, user.email, user.password);
+    const name = `Repeated ${randomUUID()}`;
+
+    const first = await createOrganization(page, token, name);
+    const second = await createOrganization(page, token, name);
+
+    expect(second.id).not.toBe(first.id);
+  });
+
+  test("creates an organization from onboarding once on double submit", async ({ page }) => {
+    const user = await registerVerifiedUser(page, "Onboarding Owner");
+    await signInThroughUi(page, user.email, user.password);
+
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByLabel("Organization name").fill("Onboarding Org");
+    const submit = page.getByRole("button", { name: "Create organization" });
+    await submit.dblclick();
+
+    await expect(page).toHaveURL(/\/dashboard\/[^/]+$/);
+    await expect(page.getByRole("button", { name: "Switch organization" })).toHaveText(
+      "Onboarding Org",
+    );
+  });
+
   test("hides write navigation from a VIEWER while the API rejects forged calls", async ({
     page,
     browser,
@@ -32,7 +215,7 @@ test.describe("organization context and permissions", () => {
     expect(invited.status()).toBe(201);
 
     const invitationUrl = await waitForEmailActionUrl(viewer.email, "Accept invitation");
-    const invitationToken = new URL(invitationUrl).searchParams.get("token");
+    const invitationToken = new URL(invitationUrl).hash.replace(/^#token=/, "");
     expect(invitationToken).toBeTruthy();
 
     const viewerToken = await loginForAccessToken(viewerPage, viewer.email, viewer.password);
@@ -68,6 +251,8 @@ test.describe("organization context and permissions", () => {
     );
     await expect(viewerNav.getByRole("link", { name: "Members" })).toHaveCount(0);
     await expect(viewerNav.getByRole("link", { name: "Settings" })).toHaveCount(0);
+    await viewerPage.goto(`/dashboard/${organization.id}/settings`);
+    await expect(viewerPage.getByRole("heading", { name: "Forbidden" })).toBeVisible();
 
     // Forged calls bypass the UI and are still rejected by the API.
     const forgedInvite = await viewerPage.request.post(
@@ -92,7 +277,7 @@ test.describe("organization context and permissions", () => {
     const user = await registerVerifiedUser(page);
     await signInThroughUi(page, user.email, user.password);
 
-    await expect(page.getByText("No organization")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No organization" })).toBeVisible();
     await expect(page.getByText(/not a member of any organization/)).toBeVisible();
     await expect(
       page

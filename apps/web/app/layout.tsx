@@ -5,9 +5,13 @@ import "./globals.css";
 import { ThemeProvider } from "../components/theme-provider";
 import { Toaster } from "../components/ui/sonner";
 import { QueryProvider } from "../components/query-provider";
+import { OfflineBanner } from "../components/state/offline-banner";
 
 export const metadata: Metadata = {
-  title: "SparkPilot",
+  title: {
+    default: "SparkPilot",
+    template: "%s | SparkPilot",
+  },
   description: "AI-powered customer support",
 };
 
@@ -21,7 +25,10 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           enableSystem
           disableTransitionOnChange
         >
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider>
+            <OfflineBanner />
+            {children}
+          </QueryProvider>
           <Toaster />
         </ThemeProvider>
       </body>

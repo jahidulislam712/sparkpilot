@@ -35,6 +35,8 @@ export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
   accessToken?: string;
   skipAuthRefresh?: boolean;
   retriedAfterRefresh?: boolean;
+  // For public pages where the visitor may be anonymous: a missing session is not an expired one.
+  optionalSession?: boolean;
 }
 
 interface RefreshResult {
@@ -173,7 +175,6 @@ function refreshAccessToken(): Promise<RefreshResult> {
       .catch((error: unknown) => {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           clearApiSession();
-          notifySessionExpired();
         }
         throw error;
       })
@@ -192,6 +193,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     accessToken: requestAccessToken,
     skipAuthRefresh,
     retriedAfterRefresh,
+    optionalSession,
     ...requestInit
   } = options;
   const token = requestAccessToken ?? accessToken;
@@ -254,7 +256,20 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       !isLoginRequest;
 
     if (canRefresh) {
-      const refreshed = await refreshAccessToken();
+      let refreshed: RefreshResult;
+      try {
+        refreshed = await refreshAccessToken();
+      } catch (error) {
+        // Decided per caller because concurrent requests share one refresh.
+        if (
+          !optionalSession &&
+          error instanceof ApiError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          notifySessionExpired();
+        }
+        throw error;
+      }
       return apiFetch<T>(path, {
         ...options,
         accessToken: refreshed.accessToken,
@@ -265,7 +280,9 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
     if (response.status === 401 && refreshableAuthErrors.has(problem.code) && retriedAfterRefresh) {
       clearApiSession();
-      notifySessionExpired();
+      if (!optionalSession) {
+        notifySessionExpired();
+      }
     }
 
     throw new ApiError(problem);

@@ -34,7 +34,13 @@ describe("audit service", () => {
       }),
     ).resolves.toEqual(resource);
     await expect(
-      service.listForOrganization("org-1", { page: 1, limit: 20 }),
+      service.listForOrganization("org-1", {
+        page: 1,
+        limit: 20,
+        action: "member.role",
+        from: "2026-12-01T00:00:00.000Z",
+        to: "2026-12-31T23:59:59.000Z",
+      }),
     ).resolves.toMatchObject({
       data: [resource],
       pagination: {
@@ -45,5 +51,11 @@ describe("audit service", () => {
         totalPages: 1,
       },
     });
+    expect(repository.listForOrganization).toHaveBeenCalledWith(
+      "org-1",
+      20,
+      1,
+      expect.objectContaining({ action: "member.role" }),
+    );
   });
 });

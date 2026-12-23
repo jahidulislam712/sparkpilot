@@ -115,12 +115,15 @@ Verification errors:
 ## Organization creation
 
 `POST /api/v1/orgs` requires authentication and accepts `{ "name": "Analytical Engines" }`.
-The organization module generates a normalized slug with a random suffix.
+The organization module generates a normalized slug and retries collisions with a random suffix.
 The same name may create multiple organizations with different slugs.
+Each user can own at most 5 organizations. A sixth create returns `409 ORGANIZATION_LIMIT_REACHED`.
+
+Tenant organization routes return `403 ORGANIZATION_SUSPENDED` when a member tries to access a suspended organization.
 
 ## Invitation preview and signup
 
-`POST /api/v1/orgs/invitations/preview` accepts `{ "token": "<invitation-token>" }` publicly and returns only `organizationName`, `email`, and `accountExists`.
+`POST /api/v1/orgs/invitations/preview` accepts `{ "token": "<invitation-token>" }` publicly and returns `organizationName`, `email`, `accountExists`, and `role`.
 `POST /api/v1/orgs/invitations/accept-with-signup` accepts `{ "token": "<invitation-token>", "name": "Ada", "password": "..." }` publicly and creates the verified account, membership, and login session.
 Both routes are public and use the auth rate limit. Invitation tokens must be sent in request bodies; they are never returned or stored as plaintext.
 
@@ -131,7 +134,7 @@ Errors:
 
 ## Audit logs
 
-`GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination.
+`GET /api/v1/orgs/:orgId/audit-logs` requires `AUDIT_LOGS_READ` permission and supports page pagination plus `action`, `from`, and `to` filters.
 Owners and admins can list tenant-sensitive actions such as invitation creation/revocation/acceptance and member role/removal changes.
 
 ## Platform organization administration
@@ -161,11 +164,17 @@ Optional filters are `status`, `organizationId`, and `type`.
 
 `DELETE /api/v1/orgs/:orgId` requires `ORGANIZATION_DELETE` and soft-deletes the organization for 30 days. Deleted organizations are hidden from member reads.
 `POST /api/v1/orgs/:orgId/restore` allows an owner to restore within the 30-day window. It returns `410 ORGANIZATION_RESTORE_WINDOW_EXPIRED` after that window.
+`GET /api/v1/orgs/deleted/mine` lists recently deleted organizations where the authenticated account is an owner.
+`POST /api/v1/orgs/:orgId/leave` removes the authenticated account from the organization. It returns `409 LAST_OWNER_REQUIRED` when the account is the final owner.
 
 ## Organization members and invitations
 
 Tenant members require `MEMBERS_READ`; invitation creation and revocation require `MEMBERS_INVITE`; role changes require `MEMBERS_CHANGE_ROLE`; removals require `MEMBERS_REMOVE`.
 `GET /api/v1/orgs/:orgId/members` lists direct members. `PATCH /api/v1/orgs/:orgId/members/:memberId` accepts `{ "role": "OWNER" | "ADMIN" | "AGENT" | "VIEWER" }`.
+Role `OWNER` is an ownership-transfer operation: only the current owner may transfer ownership, and the current owner becomes `ADMIN` atomically.
 `DELETE /api/v1/orgs/:orgId/members/:memberId` returns `204`. `GET /api/v1/orgs/:orgId/invitations` lists pending invitations.
 `POST /api/v1/orgs/:orgId/invitations` accepts `{ "email": "...", "role": "ADMIN" | "AGENT" | "VIEWER" }` and returns `201`.
 `DELETE /api/v1/orgs/:orgId/invitations/:invitationId` returns the revoked invitation.
+`GET /api/v1/orgs/invitations/mine` requires a verified active account and lists pending, unexpired invitations.
+`POST /api/v1/orgs/invitations/:invitationId/accept` accepts a pending invitation for the authenticated user's verified email.
+Another user's invitation id and unavailable invitations return `404 INVITATION_NOT_FOUND`; already existing membership returns `409 MEMBER_ALREADY_EXISTS`.

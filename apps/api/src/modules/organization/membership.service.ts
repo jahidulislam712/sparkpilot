@@ -1,4 +1,8 @@
-import { LastOrganizationOwnerError, type OrganizationMembershipRepository } from "@sparkpilot/db";
+import {
+  LastOrganizationOwnerError,
+  OrganizationOwnershipRequiredError,
+  type OrganizationMembershipRepository,
+} from "@sparkpilot/db";
 import type {
   ChangeOrganizationMemberRoleInput,
   OrganizationMemberListResource,
@@ -39,7 +43,7 @@ export function createMembershipService({
 
     async changeRole(organizationId, memberId, input, actorId) {
       try {
-        const member = await repository.changeRole(organizationId, memberId, input);
+        const member = await repository.changeRole(organizationId, memberId, input, actorId);
         if (!member) {
           throw new AppError(404, "MEMBER_NOT_FOUND", "Organization member not found");
         }
@@ -53,6 +57,13 @@ export function createMembershipService({
         });
         return member;
       } catch (error) {
+        if (error instanceof OrganizationOwnershipRequiredError) {
+          throw new AppError(
+            403,
+            "ORGANIZATION_OWNER_REQUIRED",
+            "Only the organization owner can transfer ownership",
+          );
+        }
         if (error instanceof LastOrganizationOwnerError) {
           throw new AppError(
             409,

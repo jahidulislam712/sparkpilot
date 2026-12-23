@@ -51,6 +51,28 @@ afterEach(() => {
 });
 
 describe("apiFetch", () => {
+  it("does not expire the session for an anonymous visitor on an optional request", async () => {
+    fetchMock.mockImplementation(async (input) =>
+      authError(
+        String(input).endsWith("/auth/refresh") ? "INVALID_REFRESH_TOKEN" : "ACCESS_TOKEN_REQUIRED",
+      ),
+    );
+    const onSessionExpired = vi.fn();
+    const unbind = bindSessionExpiration(createQueryClient(), onSessionExpired);
+    // Re-arm the notification, which an earlier test may have consumed.
+    setApiAccessToken("stale-token");
+    clearApiSession();
+
+    await expect(apiFetch("/auth/me", { optionalSession: true })).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+
+    await expect(apiFetch("/protected")).rejects.toMatchObject({ status: 401 });
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    unbind();
+  });
+
   it("uses one refresh request for concurrent expired-token requests", async () => {
     let refreshRequests = 0;
     let protectedRequests = 0;

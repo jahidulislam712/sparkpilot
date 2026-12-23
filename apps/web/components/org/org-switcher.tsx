@@ -43,7 +43,21 @@ export function OrgSwitcher() {
   }
 
   if (organizations.length === 0) {
-    return <span className="px-3 text-sm text-muted-foreground">No organization</span>;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" aria-label="Switch organization" className="max-w-64">
+            <span className="truncate">No organization</span>
+            <ChevronsUpDown className="text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuItem onSelect={() => router.push("/onboarding")}>
+            + New organization
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
   }
 
   const select = (organizationId: string) => {
@@ -77,6 +91,10 @@ export function OrgSwitcher() {
             />
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator className="-mx-1 my-1 h-px bg-border" />
+        <DropdownMenuItem onSelect={() => router.push("/onboarding")}>
+          + New organization
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

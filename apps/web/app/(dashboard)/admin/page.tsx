@@ -6,6 +6,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "../../../components/confirm-dialog";
 import { Alert, AlertDescription } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -265,20 +266,26 @@ export default function PlatformAdminPage() {
                           </td>
                           <td className="px-3 py-3">
                             {organization.deletedAt ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={organizationMutation.isPending}
-                                onClick={() =>
+                              <ConfirmDialog
+                                title="Restore organization?"
+                                description={`Restore ${organization.name} and make it available to its members?`}
+                                confirmLabel="Restore"
+                                onConfirm={() =>
                                   organizationMutation.mutate({
                                     id: organization.id,
                                     action: "restore",
                                   })
                                 }
                               >
-                                Restore
-                              </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={organizationMutation.isPending}
+                                >
+                                  Restore
+                                </Button>
+                              </ConfirmDialog>
                             ) : organization.status === "SUSPENDED" ? (
                               <Button
                                 type="button"
@@ -415,17 +422,24 @@ export default function PlatformAdminPage() {
                                 </Button>
                               ) : null}
                               {adminUser.platformRole !== PlatformRole.PLATFORM_ADMIN ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={userMutation.isPending}
-                                  onClick={() =>
+                                <ConfirmDialog
+                                  title="Sign out of all devices?"
+                                  description={`Sign ${adminUser.name} out of all active sessions?`}
+                                  confirmLabel="Sign out"
+                                  destructive
+                                  onConfirm={() =>
                                     userMutation.mutate({ id: adminUser.id, action: "logout" })
                                   }
                                 >
-                                  Log out
-                                </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={userMutation.isPending}
+                                  >
+                                    Log out
+                                  </Button>
+                                </ConfirmDialog>
                               ) : null}
                             </div>
                           </td>
