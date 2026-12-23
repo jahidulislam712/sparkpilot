@@ -54,8 +54,8 @@ export async function signInThroughUi(page: Page, email: string, password: strin
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  // Users with organizations are redirected on to /dashboard/[orgId].
-  await expect(page).toHaveURL(/\/dashboard(\/[^/]+)?$/);
+  // Users with organizations go to /dashboard/[orgId]; users without one go to /onboarding.
+  await expect(page).toHaveURL(/\/(?:dashboard(?:\/[^/]+)?|onboarding)$/);
 }
 
 export async function loginForAccessToken(

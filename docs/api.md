@@ -115,8 +115,9 @@ Verification errors:
 ## Organization creation
 
 `POST /api/v1/orgs` requires authentication and accepts `{ "name": "Analytical Engines" }`.
-The organization module generates a normalized slug with a random suffix.
+The organization module generates a normalized slug and retries collisions with a random suffix.
 The same name may create multiple organizations with different slugs.
+Each user can own at most 5 organizations. A sixth create returns `409 ORGANIZATION_LIMIT_REACHED`.
 
 ## Invitation preview and signup
 

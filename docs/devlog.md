@@ -129,6 +129,7 @@
 ## P4-01: Registration and organization bootstrap
 
 - Added validated registration with normalized email, Argon2id hashing, and separate route, controller, and service layers.
+- Registration creates only a user; organizations now start on `/onboarding` and are created separately.
 - Injected one startup database client into API services and readiness checks; closed it on shutdown.
 
 ## Invitation signup
@@ -273,8 +274,13 @@
 ## P7-05: Organization context and `<Can>`
 
 - Added `OrgProvider`/`useOrg` (memberships from `GET /orgs`), an org switcher in the topbar, and `<Can>`/`useCan` backed by the shared `can()` matrix; unknown role denies by default.
-- The active organization is a stored preference, validated against the API's membership list on every load and cleared on sign-out; tenant query keys already include `orgId`, so switching never mixes cached data.
+- The active organization is a stored preference, validated against the API's membership list on every load and cleared on sign-out; `/dashboard` falls back to the last org, first membership, platform admin console, or onboarding.
 - Dashboard navigation hides Members and Settings from roles without `members:read` / `organization:update`. Playwright proves a VIEWER sees no write navigation and that forged invite/update calls still return 403.
+
+## P7-08: Onboarding and organization creation
+
+- Added `/onboarding` with organization creation, join guidance, switcher entry point, and admin-console routing.
+- Enforced 5 owned organizations per user and a dedicated create-route limiter; owner creation stays transactional.
 
 ## URL-based organization
 
@@ -284,6 +290,7 @@
 
 ## Organization route review fixes
 
+- Retry organization slug collisions with a short random suffix, while retaining the per-user limit.
 - Confirm unknown organizations with a successful fresh membership fetch; failed checks offer retry within the dashboard shell.
 - Preserve the first section on organization switches and remember direct visits to confirmed organizations.
 

@@ -20,6 +20,7 @@ export interface OrganizationGuards {
   loadOrganization: RequestHandler;
   requirePermission: (permission: Permission) => RequestHandler;
   invitationRateLimit?: RequestHandler;
+  createOrganizationRateLimit?: RequestHandler;
 }
 
 export function createOrganizationRouter(
@@ -28,11 +29,14 @@ export function createOrganizationRouter(
 ): Router {
   const router = Router();
   const invitationRateLimit = guards.invitationRateLimit ?? ((_request, _response, next) => next());
+  const createOrganizationRateLimit =
+    guards.createOrganizationRateLimit ?? ((_request, _response, next) => next());
 
   router.get("/", guards.authenticate, controller.listMine);
   router.post(
     "/",
     guards.authenticate,
+    createOrganizationRateLimit,
     validate({ body: createOrganizationSchema }),
     controller.create,
   );

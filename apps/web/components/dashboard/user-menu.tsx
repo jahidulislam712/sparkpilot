@@ -60,7 +60,7 @@ export function UserMenu() {
                 <DropdownMenuItem asChild>
                   <Link href="/admin">
                     <ShieldCheck />
-                    Platform admin
+                    Admin console
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="-mx-1 my-1 h-px bg-border" />

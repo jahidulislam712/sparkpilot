@@ -188,6 +188,7 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
     const listed = await request(app)
       .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
       .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
     expect(listed.body.data).toHaveLength(1);
 
     const wrongAccountToken = await bearerToken(revokedInvitee.user.id);
@@ -223,13 +224,11 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .send({ token });
     expect(replay.status).toBe(400);
     expect(replay.body.code).toBe("INVALID_INVITATION_TOKEN");
-    expect(
-      (
-        await request(app)
-          .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
-          .set("Authorization", `Bearer ${ownerToken}`)
-      ).body.data,
-    ).toHaveLength(0);
+    const listedAfterAcceptance = await request(app)
+      .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listedAfterAcceptance.status, JSON.stringify(listedAfterAcceptance.body)).toBe(200);
+    expect(listedAfterAcceptance.body).toEqual({ data: [], meta: { total: 0 } });
 
     const secondInvite = await request(app)
       .post(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
@@ -247,12 +246,10 @@ describe.skipIf(!databaseUrl)("organization invitations through Mailpit", () => 
       .send({ token: revokedToken });
     expect(revokedAcceptance.status).toBe(400);
     expect(revokedAcceptance.body.code).toBe("INVALID_INVITATION_TOKEN");
-    expect(
-      (
-        await request(app)
-          .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
-          .set("Authorization", `Bearer ${ownerToken}`)
-      ).body.data,
-    ).toHaveLength(0);
+    const listedAfterRevocation = await request(app)
+      .get(`/api/v1/orgs/${ownerOrganization.id}/invitations`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listedAfterRevocation.status, JSON.stringify(listedAfterRevocation.body)).toBe(200);
+    expect(listedAfterRevocation.body).toEqual({ data: [], meta: { total: 0 } });
   }, 30_000);
 });

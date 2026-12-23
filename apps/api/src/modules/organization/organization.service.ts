@@ -1,4 +1,10 @@
-import { DuplicateOrganizationSlugError, type OrganizationRepository } from "@sparkpilot/db";
+import { randomBytes } from "node:crypto";
+
+import {
+  DuplicateOrganizationSlugError,
+  OrganizationLimitReachedError,
+  type OrganizationRepository,
+} from "@sparkpilot/db";
 import type {
   CreateOrganizationInput,
   OrganizationMembershipResource,
@@ -23,6 +29,7 @@ export interface OrganizationService {
 }
 
 const MAX_BASE_LENGTH = 40;
+const MAX_SLUG_ATTEMPTS = 5;
 const RESERVED_SLUGS = new Set([
   "admin",
   "api",
@@ -53,17 +60,31 @@ export function organizationSlug(name: string): string {
 export function createOrganizationService(repository: OrganizationRepository): OrganizationService {
   return {
     async create(userId, input) {
-      try {
-        return await repository.createOrganization({
-          userId,
-          name: input.name,
-          slug: organizationSlug(input.name),
-        });
-      } catch (error) {
-        if (error instanceof DuplicateOrganizationSlugError) {
-          throw new AppError(409, "ORGANIZATION_SLUG_TAKEN", "Organization slug is already in use");
+      const baseSlug = organizationSlug(input.name);
+      for (let attempt = 0; ; attempt += 1) {
+        const slug = attempt === 0 ? baseSlug : `${baseSlug}-${randomBytes(4).toString("hex")}`;
+        try {
+          return await repository.createOrganization({ userId, name: input.name, slug });
+        } catch (error) {
+          if (error instanceof OrganizationLimitReachedError) {
+            throw new AppError(
+              409,
+              "ORGANIZATION_LIMIT_REACHED",
+              "You can create up to 5 organizations",
+            );
+          }
+          if (error instanceof DuplicateOrganizationSlugError) {
+            if (attempt + 1 < MAX_SLUG_ATTEMPTS) {
+              continue;
+            }
+            throw new AppError(
+              409,
+              "ORGANIZATION_SLUG_TAKEN",
+              "Organization slug is already in use",
+            );
+          }
+          throw error;
         }
-        throw error;
       }
     },
 

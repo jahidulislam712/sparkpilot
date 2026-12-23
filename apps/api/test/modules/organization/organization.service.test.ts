@@ -1,4 +1,8 @@
-import { DuplicateOrganizationSlugError, type OrganizationRepository } from "@sparkpilot/db";
+import {
+  DuplicateOrganizationSlugError,
+  OrganizationLimitReachedError,
+  type OrganizationRepository,
+} from "@sparkpilot/db";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -25,17 +29,59 @@ function createRepositoryStub(
 }
 
 describe("organization service", () => {
-  it("maps duplicate slugs to a conflict", async () => {
+  it("maps the organization limit to a conflict", async () => {
     const service = createOrganizationService(
       createRepositoryStub({
-        createOrganization: vi.fn().mockRejectedValue(new DuplicateOrganizationSlugError()),
+        createOrganization: vi.fn().mockRejectedValue(new OrganizationLimitReachedError()),
       }),
     );
+
+    await expect(service.create("user-1", { name: "Too Many" })).rejects.toMatchObject({
+      statusCode: 409,
+      code: "ORGANIZATION_LIMIT_REACHED",
+    });
+  });
+
+  it("maps duplicate slugs to a conflict", async () => {
+    const repository = createRepositoryStub({
+      createOrganization: vi.fn().mockRejectedValue(new DuplicateOrganizationSlugError()),
+    });
+    const service = createOrganizationService(repository);
 
     await expect(service.create("user-1", { name: "Analytical Engines" })).rejects.toMatchObject({
       statusCode: 409,
       code: "ORGANIZATION_SLUG_TAKEN",
     });
+    expect(repository.createOrganization).toHaveBeenCalledTimes(5);
+  });
+
+  it("retries slug collisions with a random suffix", async () => {
+    const organization = {
+      id: "org-2",
+      name: "Analytical Engines",
+      slug: "analytical-engines-abcd",
+    };
+    const repository = createRepositoryStub({
+      createOrganization: vi
+        .fn()
+        .mockRejectedValueOnce(new DuplicateOrganizationSlugError())
+        .mockRejectedValueOnce(new DuplicateOrganizationSlugError())
+        .mockResolvedValueOnce(organization),
+    });
+    const service = createOrganizationService(repository);
+
+    await expect(service.create("user-1", { name: "Analytical Engines" })).resolves.toEqual(
+      organization,
+    );
+    expect(repository.createOrganization).toHaveBeenCalledTimes(3);
+    expect(repository.createOrganization).toHaveBeenNthCalledWith(1, {
+      userId: "user-1",
+      name: "Analytical Engines",
+      slug: "analytical-engines",
+    });
+    for (const call of vi.mocked(repository.createOrganization).mock.calls.slice(1)) {
+      expect(call[0].slug).toMatch(/^analytical-engines-[0-9a-f]{8}$/);
+    }
   });
 
   it("returns not found when organization is inactive or unavailable", async () => {

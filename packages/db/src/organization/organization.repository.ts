@@ -38,6 +38,13 @@ export class DuplicateOrganizationSlugError extends Error {
   }
 }
 
+export class OrganizationLimitReachedError extends Error {
+  constructor() {
+    super("Organization limit reached");
+    this.name = "OrganizationLimitReachedError";
+  }
+}
+
 function isDuplicateOrganizationSlugError(error: unknown): boolean {
   const visited = new Set<object>();
   let current: unknown = error;
@@ -83,6 +90,27 @@ export function createOrganizationRepository(db: DatabaseClient): OrganizationRe
     async createOrganization(input) {
       try {
         return await db.transaction(async (tx) => {
+          const ownedMemberships = await tx.orm.public.Membership.where({
+            userId: input.userId,
+            role: MemberRole.OWNER,
+          })
+            .select("organizationId")
+            .all();
+          const ownedOrganizations = await Promise.all(
+            ownedMemberships.map(async (membership) =>
+              tx.orm.public.Organization.whereUnique({ id: membership.organizationId })
+                .select("status", "deletedAt")
+                .first(),
+            ),
+          );
+          const activeOwnedOrganizations = ownedOrganizations.filter(
+            (organization) =>
+              organization !== null && organization.status === "ACTIVE" && !organization.deletedAt,
+          );
+          if (activeOwnedOrganizations.length >= 5) {
+            throw new OrganizationLimitReachedError();
+          }
+
           const organization = await tx.orm.public.Organization.create({
             name: input.name,
             slug: input.slug,

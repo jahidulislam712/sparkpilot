@@ -270,13 +270,13 @@ Goal: empty workspace every later chunk plugs into.
 - [x] `/admin`: orgs table + detail, suspend/restore, users, audit log, jobs; reachable only by `PLATFORM_ADMIN`
 
 ### P7-08 Onboarding: create organization
-- [ ] `/onboarding` route with its own layout (no sidebar, centered card). `/dashboard` redirect becomes: last-used org → first membership → `/onboarding`. Replace the "You are not a member of any organization" dead end.
-- [ ] Create-organization form (name only; React Hook Form + shared schema). On success: set last-used org, invalidate the memberships query, go to `/dashboard/[orgId]`. The creator becomes OWNER.
-- [ ] "Join an organization" card: invitations arrive by email, open the link. Shows pending invitations when P7-10 exists.
-- [ ] Org switcher gets "+ New organization".
-- [ ] Platform admins with no memberships go to `/admin` and see an "Admin console" item in the user menu (UI hint only; API enforces).
-- [ ] API: limit organizations per user (5) → 409 `ORGANIZATION_LIMIT_REACHED`; strict rate limit on create.
-- [ ] Docs: P4-01 now says register creates only a user; P7-05 redirect text updated.
+- [x] `/onboarding` route with its own layout (no sidebar, centered card). `/dashboard` redirect becomes: last-used org → first membership → `/onboarding`. Replace the "You are not a member of any organization" dead end.
+- [x] Create-organization form (name only; React Hook Form + shared schema). On success: set last-used org, invalidate the memberships query, go to `/dashboard/[orgId]`. The creator becomes OWNER.
+- [x] "Join an organization" card: invitations arrive by email, open the link. Shows pending invitations when P7-10 exists.
+- [x] Org switcher gets "+ New organization".
+- [x] Platform admins with no memberships go to `/admin` and see an "Admin console" item in the user menu (UI hint only; API enforces).
+- [x] API: limit organizations per user (5) → 409 `ORGANIZATION_LIMIT_REACHED`; strict rate limit on create.
+- [x] Docs: P4-01 now says register creates only a user; P7-05 redirect text updated.
 **Test:** Playwright register → verify → login → `/onboarding` → create → `/dashboard/[id]` as OWNER; the limit message; double-click creates one org.
 
 ### P7-09 Invitation accept pages

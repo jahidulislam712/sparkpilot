@@ -14,6 +14,7 @@ export interface Guards {
   requirePlatformAdmin: RequestHandler;
   createAuthRateLimit: AuthRateLimitFactory;
   invitationRateLimit: RequestHandler;
+  createOrganizationRateLimit: RequestHandler;
 }
 
 export interface GuardDependencies {
@@ -21,10 +22,17 @@ export interface GuardDependencies {
   services: Services;
   createAuthRateLimit?: AuthRateLimitFactory;
   invitationRateLimit?: RequestHandler;
+  createOrganizationRateLimit?: RequestHandler;
 }
 
 export function createGuards(
-  { jwtSecret, services, createAuthRateLimit, invitationRateLimit }: GuardDependencies,
+  {
+    jwtSecret,
+    services,
+    createAuthRateLimit,
+    invitationRateLimit,
+    createOrganizationRateLimit,
+  }: GuardDependencies,
   overrides: Partial<Guards> = {},
 ): Guards {
   return {
@@ -36,6 +44,10 @@ export function createGuards(
     invitationRateLimit:
       overrides.invitationRateLimit ??
       invitationRateLimit ??
+      ((_request, _response, next) => next()),
+    createOrganizationRateLimit:
+      overrides.createOrganizationRateLimit ??
+      createOrganizationRateLimit ??
       ((_request, _response, next) => next()),
     loadOrganization:
       overrides.loadOrganization ?? createLoadOrg(services.organizationAccessRepository),

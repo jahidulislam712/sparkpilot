@@ -6,8 +6,9 @@ import { OrgSwitcher } from "../components/org/org-switcher";
 import DashboardLandingPage from "../app/(dashboard)/dashboard/page";
 import { clearApiSession, setApiAccessToken } from "../lib/api-client";
 import { clearLastUsedOrgId, getLastUsedOrgId, setLastUsedOrgId } from "../lib/last-used-org";
+import { queryKeys } from "../lib/query-keys";
 import { nav, resetNavigation } from "./navigation-mock";
-import { fetchMock, org, renderTree, respondWith } from "./org-test-utils";
+import { createClient, fetchMock, org, renderTree, respondWith } from "./org-test-utils";
 
 vi.mock("next/navigation", async () => (await import("./navigation-mock")).navigationModule());
 
@@ -50,14 +51,35 @@ describe("/dashboard redirect page", () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/dashboard/a"));
   });
 
-  it("shows the onboarding state without redirecting when the user has no organization", async () => {
+  it("redirects to onboarding when the user has no organization", async () => {
     respondWith([]);
+    const queryClient = createClient();
+    queryClient.setQueryData(queryKeys.auth.profile(), {
+      id: "user-1",
+      email: "user@example.test",
+      name: "User",
+      platformRole: "USER",
+    });
 
-    renderTree(<DashboardLandingPage />);
+    renderTree(<DashboardLandingPage />, queryClient);
 
-    expect(await screen.findByText(/not a member of any organization/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Welcome to SparkPilot" })).toBeInTheDocument();
-    expect(nav.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/onboarding"));
+  });
+
+  it("redirects platform admins without memberships to the admin console", async () => {
+    respondWith([]);
+    const queryClient = createClient();
+    queryClient.setQueryData(queryKeys.auth.profile(), {
+      id: "admin-1",
+      email: "admin@example.test",
+      name: "Admin",
+      platformRole: "PLATFORM_ADMIN",
+    });
+
+    renderTree(<DashboardLandingPage />, queryClient);
+
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/admin"));
+    expect(nav.replace).not.toHaveBeenCalledWith("/onboarding");
   });
 
   it("offers a retry when memberships cannot be loaded", async () => {
@@ -147,5 +169,27 @@ describe("OrgSwitcher", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: /Org a.*Owner/ })).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: /Org b.*Viewer/ })).toBeInTheDocument();
+  });
+
+  it("offers new organization with no memberships", async () => {
+    respondWith([]);
+    const user = userEvent.setup();
+
+    renderTree(<OrgSwitcher />);
+    await user.click(await screen.findByRole("button", { name: "Switch organization" }));
+
+    await user.click(await screen.findByRole("menuitem", { name: "+ New organization" }));
+    expect(nav.push).toHaveBeenCalledWith("/onboarding");
+  });
+
+  it("offers new organization alongside memberships", async () => {
+    respondWith([org("a", "OWNER")]);
+    nav.params = { orgId: "a" };
+    const user = userEvent.setup();
+
+    renderTree(<OrgSwitcher />);
+    await user.click(await screen.findByRole("button", { name: "Switch organization" }));
+
+    expect(await screen.findByRole("menuitem", { name: "+ New organization" })).toBeInTheDocument();
   });
 });

@@ -18,8 +18,8 @@ test.describe("route protection and session", () => {
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Welcome to SparkPilot" })).toBeVisible();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByRole("heading", { name: "Create organization" })).toBeVisible();
   });
 
   test("keeps the refresh cookie scoped to the auth routes behind the same-origin proxy", async ({
@@ -32,7 +32,7 @@ test.describe("route protection and session", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/onboarding$/);
 
     const cookies = await context.cookies();
     const refresh = cookies.find((cookie) => cookie.name === REFRESH_COOKIE);
@@ -49,7 +49,7 @@ test.describe("route protection and session", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/onboarding$/);
 
     await page.getByRole("button", { name: "Account menu" }).click();
     await expect(page.getByText(email)).toBeVisible();
@@ -70,7 +70,7 @@ test.describe("route protection and session", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/onboarding$/);
 
     await context.clearCookies({ name: REFRESH_COOKIE });
     await page.reload();

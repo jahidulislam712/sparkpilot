@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 import {
@@ -9,6 +11,32 @@ import {
 } from "./helpers";
 
 test.describe("organization context and permissions", () => {
+  test("allows organizations with the same name", async ({ page }) => {
+    const user = await registerVerifiedUser(page);
+    const token = await loginForAccessToken(page, user.email, user.password);
+    const name = `Repeated ${randomUUID()}`;
+
+    const first = await createOrganization(page, token, name);
+    const second = await createOrganization(page, token, name);
+
+    expect(second.id).not.toBe(first.id);
+  });
+
+  test("creates an organization from onboarding once on double submit", async ({ page }) => {
+    const user = await registerVerifiedUser(page, "Onboarding Owner");
+    await signInThroughUi(page, user.email, user.password);
+
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByLabel("Organization name").fill("Onboarding Org");
+    const submit = page.getByRole("button", { name: "Create organization" });
+    await submit.dblclick();
+
+    await expect(page).toHaveURL(/\/dashboard\/[^/]+$/);
+    await expect(page.getByRole("button", { name: "Switch organization" })).toHaveText(
+      "Onboarding Org",
+    );
+  });
+
   test("hides write navigation from a VIEWER while the API rejects forged calls", async ({
     page,
     browser,

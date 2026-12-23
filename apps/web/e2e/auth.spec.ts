@@ -42,8 +42,8 @@ test.describe("auth flows", () => {
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Welcome to SparkPilot" })).toBeVisible();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByRole("heading", { name: "Create organization" })).toBeVisible();
   });
 
   test("resets password via Mailpit and signs in with the new password", async ({ page }) => {
@@ -83,7 +83,7 @@ test.describe("auth flows", () => {
     await page.getByLabel("Password", { exact: true }).fill(updatedPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("heading", { name: "Welcome to SparkPilot" })).toBeVisible();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByRole("heading", { name: "Create organization" })).toBeVisible();
   });
 });

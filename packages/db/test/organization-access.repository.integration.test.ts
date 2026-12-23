@@ -13,7 +13,7 @@ import {
 
 const databaseUrl = env.TEST_DATABASE_URL;
 const database = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
-const created: Array<{ email: string; organizationSlug: string }> = [];
+const created: Array<{ email: string; organizationSlug?: string }> = [];
 
 function getTestDatabase() {
   if (!database) {
@@ -40,7 +40,10 @@ async function removeCreatedRecords(): Promise<void> {
   for (const email of new Set(records.map((record) => record.email))) {
     await database.orm.public.User.where({ email }).deleteAll();
   }
-  for (const slug of new Set(records.map((record) => record.organizationSlug))) {
+  const slugs = records
+    .map((record) => record.organizationSlug)
+    .filter((slug): slug is string => slug !== undefined);
+  for (const slug of new Set(slugs)) {
     await database.orm.public.Organization.where({ slug }).deleteAll();
   }
 }
