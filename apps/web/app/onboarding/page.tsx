@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import type { CreateOrganizationInput } from "@sparkpilot/shared";
 import { createOrganizationSchema } from "@sparkpilot/shared";
 
+import { useOrg } from "../../components/org/org-provider";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import {
@@ -28,6 +29,7 @@ import { queryKeys } from "../../lib/query-keys";
 export default function OnboardingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { status, retry } = useOrg();
   const form = useForm<CreateOrganizationInput>({
     resolver: zodResolver(createOrganizationSchema),
     defaultValues: { name: "" },
@@ -57,6 +59,25 @@ export default function OnboardingPage() {
 
   return (
     <div className="space-y-4">
+      {status === "empty" ? (
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold">No organization</h1>
+          <p className="text-sm text-muted-foreground">
+            You are not a member of any organization yet. Create one or open an invitation from your
+            email.
+          </p>
+        </div>
+      ) : null}
+      {status === "error" ? (
+        <Alert variant="destructive">
+          <AlertDescription className="flex items-center justify-between gap-4">
+            We could not load your organizations.
+            <Button type="button" size="sm" variant="outline" onClick={retry}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <Card>
         <CardHeader>
           <div className="mb-2 flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">

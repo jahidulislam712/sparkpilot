@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrgSwitcher } from "../components/org/org-switcher";
 import DashboardLandingPage from "../app/(dashboard)/dashboard/page";
+import OnboardingPage from "../app/onboarding/page";
 import { clearApiSession, setApiAccessToken } from "../lib/api-client";
 import { clearLastUsedOrgId, getLastUsedOrgId, setLastUsedOrgId } from "../lib/last-used-org";
 import { queryKeys } from "../lib/query-keys";
@@ -89,6 +90,39 @@ describe("/dashboard redirect page", () => {
 
     expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(nav.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("/onboarding organization state", () => {
+  it("explains when the user has no organizations", async () => {
+    respondWith([]);
+
+    renderTree(<OnboardingPage />);
+
+    expect(await screen.findByText("No organization")).toBeInTheDocument();
+    expect(screen.getByText(/not a member of any organization/)).toBeInTheDocument();
+  });
+
+  it("does not claim existing members have no organizations", () => {
+    const queryClient = createClient();
+    queryClient.setQueryData(queryKeys.memberships.mine(), {
+      data: [org("a", "OWNER")],
+      meta: { total: 1 },
+    });
+
+    renderTree(<OnboardingPage />, queryClient);
+
+    expect(screen.queryByText("No organization")).not.toBeInTheDocument();
+    expect(screen.queryByText(/not a member of any organization/)).not.toBeInTheDocument();
+  });
+
+  it("offers a retry instead of showing an empty state when membership loading fails", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+
+    renderTree(<OnboardingPage />);
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText("No organization")).not.toBeInTheDocument();
   });
 });
 

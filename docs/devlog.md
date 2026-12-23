@@ -279,7 +279,7 @@
 
 ## P7-08: Onboarding and organization creation
 
-- Added `/onboarding` with organization creation, join guidance, switcher entry point, and admin-console routing.
+- Added `/onboarding` with organization creation, empty-membership guidance, switcher entry point, and admin-console routing.
 - Enforced 5 owned organizations per user and a dedicated create-route limiter; owner creation stays transactional.
 
 ## URL-based organization
