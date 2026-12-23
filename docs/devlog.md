@@ -1,5 +1,10 @@
 # Development log
 
+## Web image configuration
+
+- Isolated the dashboard support email from API-only environment requirements.
+- Added coverage for production web configuration without database or authentication secrets.
+
 ## Organization route test
 
 - Fixed the cached-membership test to resolve the subsequent suspension check.

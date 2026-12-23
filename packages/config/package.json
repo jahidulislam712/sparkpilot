@@ -15,6 +15,11 @@
       "types": "./src/env.ts",
       "development": "./src/env.ts",
       "import": "./dist/env.js"
+    },
+    "./web-env": {
+      "types": "./src/web-env.ts",
+      "development": "./src/web-env.ts",
+      "import": "./dist/web-env.js"
     }
   },
   "scripts": {
