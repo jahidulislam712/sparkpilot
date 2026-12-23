@@ -234,6 +234,7 @@ Goal: empty workspace every later chunk plugs into.
 
 ### P6-05 Plan override
 - [ ] Admin can grant a complimentary plan or limit override for an org (stored on org, respected by entitlements later)
+- [ ] Admin UI on the org detail page: plan override form with an audit note
 
 ### P6-06 Admin audit and jobs views (API)
 - [x] `GET /admin/audit-logs`, `GET /admin/jobs` (`ProcessingJob`, filter by status)
@@ -268,6 +269,63 @@ Goal: empty workspace every later chunk plugs into.
 ### P7-07 Platform admin UI
 - [x] `/admin`: orgs table + detail, suspend/restore, users, audit log, jobs; reachable only by `PLATFORM_ADMIN`
 
+### P7-08 Onboarding: create organization
+- [ ] `/onboarding` route with its own layout (no sidebar, centered card). `/dashboard` redirect becomes: last-used org → first membership → `/onboarding`. Replace the "You are not a member of any organization" dead end.
+- [ ] Create-organization form (name only; React Hook Form + shared schema). On success: set last-used org, invalidate the memberships query, go to `/dashboard/[orgId]`. The creator becomes OWNER.
+- [ ] "Join an organization" card: invitations arrive by email, open the link. Shows pending invitations when P7-10 exists.
+- [ ] Org switcher gets "+ New organization".
+- [ ] Platform admins with no memberships go to `/admin` and see an "Admin console" item in the user menu (UI hint only; API enforces).
+- [ ] API: limit organizations per user (5) → 409 `ORGANIZATION_LIMIT_REACHED`; strict rate limit on create.
+- [ ] Docs: P4-01 now says register creates only a user; P7-05 redirect text updated.
+**Test:** Playwright register → verify → login → `/onboarding` → create → `/dashboard/[id]` as OWNER; the limit message; double-click creates one org.
+
+### P7-09 Invitation accept pages
+- [ ] Email link is `{WEB_URL}/invitations/accept#token=...` (fragment). The page reads the token, clears the URL, calls `POST /invitations/preview` (preview also returns `role`). Keep the token only in memory or sessionStorage during the flow; clear it on accept, cancel and sign-out.
+- [ ] States: invalid or expired (410) with "ask for a new invitation"; no account → sign-up form (name, password; email shown and locked) → `accept-with-signup` → `/dashboard/[orgId]`; has account, signed out → login (email prefilled) then back; signed in with matching email → "Join {org} as {role}" → `accept`; signed in with another email → explain and offer sign out.
+**Test:** Playwright for both paths via Mailpit; expired token; wrong account.
+
+### P7-10 Pending invitations in the app
+- [ ] API: `GET /invitations/mine` (authenticated, verified email, pending and unexpired), `POST /invitations/:id/accept` (same checks and transaction as token accept; the invitation email must match the user). Optional: decline (needs a `declinedAt` column).
+- [ ] UI: list on `/onboarding` and a topbar badge with Accept.
+**Test:** another user's invitation id → 404; unverified user sees none.
+
+### P7-11 Organization overview
+- [ ] `/dashboard/[orgId]`: org name, your role badge, quick actions by permission (invite member; create bot disabled until P8), member count. Agents see an inbox shortcut; viewers see a read-only summary.
+- [ ] Every list page has an empty state with a next action ("Invite your first teammate").
+**Test:** component tests per role.
+
+### P7-12 Account settings
+- [ ] `/account` (outside the org shell; user menu: Account, Sign out): name; email read-only with a verified badge; change password; "Sign out of all devices" with confirmation.
+- [ ] My organizations: role, Open, Leave (API `POST /orgs/:orgId/leave`; last OWNER blocked with "transfer ownership first").
+- [ ] Recently deleted organizations (OWNER, within the purge window) with Restore (API: owner-only list endpoint).
+**Test:** leaving the last owner is blocked; leave removes access; restore works inside the window.
+
+### P7-13 Organization settings
+- [ ] `/dashboard/[orgId]/settings`: name (slug shown as a read-only label); audit log table (OWNER/ADMIN, paginated, filter by action and date); danger zone (OWNER only): delete by typing the org name, showing the restore deadline.
+- [ ] Members UI: "Make owner" with confirmation (promote, then demote yourself) as the ownership-transfer path.
+**Test:** ADMIN has no danger zone and the API returns 403; delete then restore; audit rows visible.
+
+### P7-14 State pages and permission UX
+- [ ] `Forbidden` component for pages opened by typed URL without permission (hiding nav is not enough).
+- [ ] Suspended org: distinct API code `ORGANIZATION_SUSPENDED` and a clear page with the support email (env).
+- [ ] Global `not-found.tsx`, `error.tsx` (shows the request id), `loading.tsx` skeletons for dashboard and admin, offline banner, read-only banner for VIEWER.
+**Test:** Playwright: VIEWER opens a write URL → Forbidden; suspended org → suspended page.
+
+### P7-15 Responsive shell and accessibility
+- [ ] Mobile navigation drawer with a menu button in the topbar; org switcher and user menu work on mobile.
+- [ ] Skip-to-content link, visible focus, focus return after dialogs, aria-live for async status, scrollable tables, reduced-motion support.
+- [ ] axe checks in Playwright on login, register, onboarding, dashboard, members, admin: no serious violations.
+
+### P7-16 Transactional email templates
+- [ ] Shared HTML + plain-text layout with one primary button and a fallback link: verify email, invitation ("{inviter} invited you to {org} as {role}", "Accept invitation", expiry, ignore-if-unexpected), password reset.
+- [ ] Escape user-controlled strings (inviter name, org name); no tokens in subjects; links use `{WEB_URL}` with fragment tokens.
+- [ ] `pnpm email:preview` writes the HTML to `.out/emails/`.
+**Test:** rendered-text snapshots; a `<script>` org name is escaped; link format; Mailpit E2E.
+
+### P7-17 Marketing site
+- [ ] Landing (hero, features, how it works, FAQ, CTA to `/register`), pricing page (placeholders until `plans.ts`), Terms and Privacy (include the free-AI-tier notice: demo data only), footer, metadata, `sitemap.ts`, `robots.ts`. Signed-in visitors see "Go to dashboard".
+**Test:** Playwright: pages load, links work, no console errors.
+
 ---
 
 # PHASE 8: Bots
@@ -281,6 +339,9 @@ Goal: empty workspace every later chunk plugs into.
 
 ### P8-03 Bot settings and install snippet
 - [ ] Settings form with live appearance preview; "Install" tab showing `<script src=".../widget.js" data-bot-id="…" async>`
+
+### P8-04 Setup checklist (after P8-03, P10-08, P12-03)
+- [ ] Overview checklist: create bot → add knowledge (READY) → test in playground → install widget (first visitor session). `GET /orgs/:orgId/setup-status`; dismissible; OWNER/ADMIN only.
 
 ---
 
@@ -396,6 +457,11 @@ Goal: empty workspace every later chunk plugs into.
 ### P12-06 Hosted help page (optional)
 - [ ] `/help/[botKey]` full-page chat
 
+### P12-07 Visitor experience states
+- [ ] Welcome and suggested questions, typing indicator, retry on error, offline and rate-limited messages, quota-reached message, "Talk to a human" button, handoff status (waiting / connected / closed), closed conversation with optional rating and "start new chat".
+- [ ] Privacy notice link and consent before lead capture; focus trap, aria-live for streamed text, Esc closes, fullscreen on mobile.
+**Test:** Playwright on a static page for each state with the fake LLM.
+
 ---
 
 # PHASE 13: AI agent
@@ -443,6 +509,10 @@ Goal: empty workspace every later chunk plugs into.
 
 ### P14-05 Release and close
 - [ ] Release back to bot, close conversation, set `closedAt`/`firstResponseAt`
+
+### P14-06 Agent workspace polish
+- [ ] Unread badge in the sidebar (SSE), filters "Mine / Unassigned / All", context panel (lead, summary, last citations, tool calls), read-only conversation view for VIEWER (no composer).
+- [ ] Optional: canned replies, keyboard shortcuts, opt-in browser notification for `NEEDS_HUMAN`.
 
 ---
 
@@ -493,6 +563,7 @@ Goal: empty workspace every later chunk plugs into.
 
 ### P16-08 Usage UI and limit UX
 - [ ] Usage bars, 80% warning, friendly widget message at 100%
+- [ ] Role-aware limits UX: OWNER sees Upgrade; ADMIN sees "ask an owner to upgrade"; other roles see no billing UI.
 
 ---
 
