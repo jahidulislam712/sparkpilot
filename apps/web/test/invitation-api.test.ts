@@ -118,4 +118,44 @@ describe("invitation API client helpers", () => {
       expect.objectContaining({ method: "POST" }),
     );
   });
+
+  it("filters pending invitations to the requested organization", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        data: [
+          {
+            id: "invitation-a",
+            organizationId: "org-a",
+            organizationName: "Org A",
+            role: "AGENT",
+            expiresAt: "2026-12-16T00:00:00.000Z",
+            createdAt: "2026-12-09T00:00:00.000Z",
+          },
+          {
+            id: "invitation-b",
+            organizationId: "org-b",
+            organizationName: "Org B",
+            role: "AGENT",
+            expiresAt: "2026-12-16T00:00:00.000Z",
+            createdAt: "2026-12-09T00:00:00.000Z",
+          },
+        ],
+        meta: { total: 2 },
+      }),
+    );
+
+    await expect(fetchMyInvitations({ organizationId: "org-a" })).resolves.toEqual({
+      data: [
+        expect.objectContaining({
+          id: "invitation-a",
+          organizationId: "org-a",
+        }),
+      ],
+      meta: { total: 1 },
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:3100/api/v1/orgs/invitations/mine",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
 });

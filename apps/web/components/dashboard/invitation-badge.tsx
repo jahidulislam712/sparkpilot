@@ -8,14 +8,17 @@ import { acceptMyInvitation, fetchMyInvitations } from "../../lib/invitation-api
 import { setLastUsedOrgId } from "../../lib/last-used-org";
 import { orgPath } from "../../lib/org-paths";
 import { queryKeys } from "../../lib/query-keys";
+import { useOrg } from "../org/org-provider";
 import { Button } from "../ui/button";
 
 export function InvitationBadge() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { orgId } = useOrg();
   const invitations = useQuery({
-    queryKey: queryKeys.invitations.mine(),
-    queryFn: ({ signal }) => fetchMyInvitations({ signal }),
+    queryKey: orgId ? queryKeys.invitations.mine(orgId) : queryKeys.memberships.invitations(),
+    queryFn: ({ signal }) =>
+      fetchMyInvitations({ signal, ...(orgId ? { organizationId: orgId } : {}) }),
   });
   const acceptInvitation = useMutation({
     mutationFn: acceptMyInvitation,
@@ -23,7 +26,14 @@ export function InvitationBadge() {
     onSuccess: async (result) => {
       setLastUsedOrgId(result.organizationId);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.invitations.mine() }),
+        ...(orgId
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: queryKeys.invitations.mine(orgId),
+              }),
+            ]
+          : []),
+        queryClient.invalidateQueries({ queryKey: queryKeys.memberships.invitations() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.memberships.mine() }),
       ]);
       router.push(orgPath(result.organizationId));

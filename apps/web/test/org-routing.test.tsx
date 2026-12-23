@@ -121,7 +121,13 @@ describe("/onboarding organization state", () => {
 
     renderTree(<OnboardingPage />);
 
-    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    const membershipError = await screen.findByText("We could not load your organizations.");
+    const membershipAlert = membershipError.closest('[role="alert"]');
+    expect(membershipAlert).not.toBeNull();
+    const retryButton = within(membershipAlert as HTMLElement).getByRole("button", {
+      name: "Retry",
+    });
+    expect(retryButton).toBeInTheDocument();
     expect(screen.queryByText("No organization")).not.toBeInTheDocument();
   });
 });

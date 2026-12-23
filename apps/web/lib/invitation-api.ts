@@ -51,9 +51,22 @@ export async function acceptOrganizationInvitationWithSignup(
 
 export function fetchMyInvitations(init?: {
   signal?: AbortSignal;
+  organizationId?: string;
 }): Promise<{ data: PendingOrganizationInvitationResource[]; meta: { total: number } }> {
-  return apiFetch("/orgs/invitations/mine", {
-    ...(init?.signal ? { signal: init.signal } : {}),
+  return apiFetch<{ data: PendingOrganizationInvitationResource[]; meta: { total: number } }>(
+    "/orgs/invitations/mine",
+    {
+      method: "GET",
+      ...(init?.signal ? { signal: init.signal } : {}),
+    },
+  ).then((result) => {
+    if (init?.organizationId === undefined) {
+      return result;
+    }
+    const data = result.data.filter(
+      (invitation) => invitation.organizationId === init.organizationId,
+    );
+    return { data, meta: { total: data.length } };
   });
 }
 

@@ -227,7 +227,7 @@ test.describe("organization context and permissions", () => {
     const user = await registerVerifiedUser(page);
     await signInThroughUi(page, user.email, user.password);
 
-    await expect(page.getByText("No organization")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No organization" })).toBeVisible();
     await expect(page.getByText(/not a member of any organization/)).toBeVisible();
     await expect(
       page

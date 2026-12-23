@@ -32,7 +32,7 @@ export default function OnboardingPage() {
   const queryClient = useQueryClient();
   const { status, retry } = useOrg();
   const invitations = useQuery({
-    queryKey: queryKeys.invitations.mine(),
+    queryKey: queryKeys.memberships.invitations(),
     queryFn: ({ signal }) => fetchMyInvitations({ signal }),
   });
   const acceptInvitation = useMutation({
@@ -41,7 +41,7 @@ export default function OnboardingPage() {
     onSuccess: async (result) => {
       setLastUsedOrgId(result.organizationId);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.invitations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.memberships.invitations() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.memberships.mine() }),
       ]);
       router.push(orgPath(result.organizationId));
