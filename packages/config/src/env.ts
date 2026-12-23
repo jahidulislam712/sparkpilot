@@ -2,8 +2,6 @@ import { config as loadDotenv } from "dotenv";
 import path from "node:path";
 import { z } from "zod";
 
-import { supportEmailSchema } from "./support-email.js";
-
 loadDotenv({
   path: path.resolve(process.cwd(), "../../.env"),
 });
@@ -31,7 +29,7 @@ const envSchema = z
     DIRECT_DATABASE_URL: optionalUrl,
     TEST_DATABASE_URL: optionalUrl,
     PLATFORM_ADMIN_EMAIL: z.email().optional(),
-    SUPPORT_EMAIL: supportEmailSchema,
+    SUPPORT_EMAIL: z.email().default("support@sparkpilot.local"),
     POSTGRES_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
     CORS_ORIGINS: z.string().default("http://localhost:3000"),
     JWT_SECRET: z.string().min(32).optional(),

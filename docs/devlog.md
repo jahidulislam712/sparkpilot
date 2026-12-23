@@ -2,8 +2,8 @@
 
 ## Web image configuration
 
-- Isolated the dashboard support email from API-only environment requirements.
-- Added coverage for production web configuration without database or authentication secrets.
+- Moved dashboard environment validation and tests into the web app.
+- Restricted web imports of API configuration and database packages.
 
 ## Organization route test
 
