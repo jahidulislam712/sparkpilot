@@ -1,5 +1,10 @@
 # Development log
 
+## Password reset concurrency
+
+- Lock users before email and refresh tokens during auth transactions to avoid conflicting lock orders.
+- Restrict password-reset integration cleanup to the test account and cover concurrent session revocation.
+
 ## P7-13: Organization settings
 
 - Added organization name, audit-log filters, and owner-only deletion by typed confirmation.

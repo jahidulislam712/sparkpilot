@@ -48,9 +48,9 @@ export default function OrganizationSettingsPage() {
       : ["audit-logs", "disabled"],
     queryFn: () =>
       fetchOrganizationAuditLogs(orgId as string, {
-        action: action || undefined,
-        from: from ? new Date(from).toISOString() : undefined,
-        to: to ? new Date(to).toISOString() : undefined,
+        ...(action ? { action } : {}),
+        ...(from ? { from: new Date(from).toISOString() } : {}),
+        ...(to ? { to: new Date(to).toISOString() } : {}),
         page,
         limit: 20,
       }),

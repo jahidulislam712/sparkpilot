@@ -104,7 +104,7 @@ export function createOrganizationMembershipRepository(
           return { userId, role: "OWNER" };
         }
 
-        if (target.role === "OWNER" && input.role !== "OWNER") {
+        if (target.role === "OWNER") {
           const owners = await tx.orm.public.Membership.where({
             organizationId,
             role: "OWNER",

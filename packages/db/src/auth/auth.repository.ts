@@ -298,6 +298,22 @@ export const createAuthRepository = (
 
     async rotateRefreshToken(input) {
       return db.transaction(async (tx) => {
+        // Lock the user before token rows, as password changes and session revocations do.
+        const owner = await tx.orm.public.RefreshToken.whereUnique({ tokenHash: input.tokenHash })
+          .select("userId")
+          .first();
+        if (!owner) {
+          return { status: "invalid" };
+        }
+
+        const user = await tx.orm.public.User.whereUnique({ id: owner.userId })
+          .select("emailVerifiedAt", "disabledAt")
+          .forUpdate()
+          .first();
+        if (!user) {
+          return { status: "invalid" };
+        }
+
         const token = await tx.orm.public.RefreshToken.whereUnique({ tokenHash: input.tokenHash })
           .select("id", "userId", "familyId", "expiresAt", "usedAt", "revokedAt")
           .forUpdate()
@@ -323,12 +339,7 @@ export const createAuthRepository = (
           return { status: "expired" };
         }
 
-        const user = await tx.orm.public.User.whereUnique({ id: token.userId })
-          .select("emailVerifiedAt", "disabledAt")
-          .forUpdate()
-          .first();
-
-        if (!user || !user.emailVerifiedAt || user.disabledAt) {
+        if (!user.emailVerifiedAt || user.disabledAt) {
           await tx.orm.public.RefreshToken.where({
             familyId: token.familyId,
             revokedAt: null,
@@ -351,6 +362,19 @@ export const createAuthRepository = (
 
     async revokeRefreshTokenFamily(tokenHash) {
       await db.transaction(async (tx) => {
+        const owner = await tx.orm.public.RefreshToken.whereUnique({ tokenHash })
+          .select("userId")
+          .first();
+        if (!owner) {
+          return;
+        }
+        const user = await tx.orm.public.User.whereUnique({ id: owner.userId })
+          .select("id")
+          .forUpdate()
+          .first();
+        if (!user) {
+          return;
+        }
         const token = await tx.orm.public.RefreshToken.whereUnique({ tokenHash })
           .select("familyId")
           .forUpdate()
@@ -368,6 +392,19 @@ export const createAuthRepository = (
 
     async revokeAllRefreshTokens(tokenHash) {
       await db.transaction(async (tx) => {
+        const owner = await tx.orm.public.RefreshToken.whereUnique({ tokenHash })
+          .select("userId")
+          .first();
+        if (!owner) {
+          return;
+        }
+        const user = await tx.orm.public.User.whereUnique({ id: owner.userId })
+          .select("id")
+          .forUpdate()
+          .first();
+        if (!user) {
+          return;
+        }
         const token = await tx.orm.public.RefreshToken.whereUnique({ tokenHash })
           .select("userId")
           .forUpdate()
@@ -387,6 +424,7 @@ export const createAuthRepository = (
       return db.transaction(async (tx) => {
         const user = await tx.orm.public.User.whereUnique({ email: input.email })
           .select("id")
+          .forUpdate()
           .first();
         if (!user) {
           return false;
@@ -409,6 +447,19 @@ export const createAuthRepository = (
 
     async consumePasswordResetToken(input) {
       await db.transaction(async (tx) => {
+        const owner = await tx.orm.public.EmailToken.whereUnique({ tokenHash: input.tokenHash })
+          .select("userId")
+          .first();
+        if (!owner) {
+          throw new InvalidPasswordResetTokenError();
+        }
+        const user = await tx.orm.public.User.whereUnique({ id: owner.userId })
+          .select("id")
+          .forUpdate()
+          .first();
+        if (!user) {
+          throw new InvalidPasswordResetTokenError();
+        }
         const token = await tx.orm.public.EmailToken.whereUnique({ tokenHash: input.tokenHash })
           .select("id", "userId", "type", "expiresAt", "usedAt")
           .forUpdate()
@@ -492,6 +543,19 @@ export const createAuthRepository = (
 
     async consumeEmailVerificationToken(tokenHash) {
       await db.transaction(async (tx) => {
+        const owner = await tx.orm.public.EmailToken.whereUnique({ tokenHash })
+          .select("userId")
+          .first();
+        if (!owner) {
+          throw new InvalidEmailVerificationTokenError();
+        }
+        const user = await tx.orm.public.User.whereUnique({ id: owner.userId })
+          .select("id")
+          .forUpdate()
+          .first();
+        if (!user) {
+          throw new InvalidEmailVerificationTokenError();
+        }
         const token = await tx.orm.public.EmailToken.whereUnique({ tokenHash })
           .select("id", "userId", "type", "expiresAt", "usedAt")
           .forUpdate()
