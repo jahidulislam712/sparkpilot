@@ -34,6 +34,10 @@ test.describe("marketing pages", () => {
     context,
     baseURL,
   }) => {
+    if (!baseURL) {
+      throw new Error("Playwright baseURL is required for the session marker cookie");
+    }
+
     await context.addCookies([
       {
         name: "sparkpilot_session",

@@ -1,5 +1,10 @@
 # Development log
 
+## Organization route test
+
+- Fixed the cached-membership test to resolve the subsequent suspension check.
+- Kept the delayed membership response and verified the unknown organization lookup.
+
 ## P7-17: Marketing site
 
 - Added landing, pricing, Terms, and Privacy pages with footer navigation and signed-in dashboard action.

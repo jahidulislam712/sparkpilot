@@ -116,7 +116,12 @@ describe("OrgProvider and useOrg", () => {
     let finishFetch: (response: Response) => void = () => {
       throw new Error("Fetch has not started");
     };
-    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (finishFetch = resolve)));
+    fetchMock.mockResolvedValue(
+      json({ status: 404, code: "ORGANIZATION_NOT_FOUND", detail: "Not found" }, 404),
+    );
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((resolve) => (finishFetch = resolve)),
+    );
 
     renderTree(
       <>
@@ -134,6 +139,10 @@ describe("OrgProvider and useOrg", () => {
     expect(screen.queryByText("Private organization content")).not.toBeInTheDocument();
     finishFetch(json({ data: [org("a", "OWNER")], meta: { total: 1 } }));
     expect(await screen.findByText("404 not found")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:3100/api/v1/orgs/unknown",
+      expect.anything(),
+    );
   });
 
   it("shows an error instead of not-found when confirming cached memberships fails", async () => {

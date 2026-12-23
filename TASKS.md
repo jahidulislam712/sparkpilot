@@ -323,7 +323,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** rendered-text snapshots; a `<script>` org name is escaped; link format; Mailpit E2E.
 
 ### P7-17 Marketing site
-- [ ] Landing (hero, features, how it works, FAQ, CTA to `/register`), pricing page (placeholders until `plans.ts`), Terms and Privacy (include the free-AI-tier notice: demo data only), footer, metadata, `sitemap.ts`, `robots.ts`. Signed-in visitors see "Go to dashboard".
+- [x] Landing (hero, features, how it works, FAQ, CTA to `/register`), pricing page (placeholders until `plans.ts`), Terms and Privacy (include the free-AI-tier notice: demo data only), footer, metadata, `sitemap.ts`, `robots.ts`. Signed-in visitors see "Go to dashboard".
 **Test:** Playwright: pages load, links work, no console errors.
 
 ---
