@@ -118,6 +118,54 @@ test.describe("organization context and permissions", () => {
     await inviteeContext.close();
   });
 
+  test("confirms member removal before changing organization access", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const owner = await registerVerifiedUser(page, "Removal Owner");
+    const ownerToken = await loginForAccessToken(page, owner.email, owner.password);
+    const organization = await createOrganization(page, ownerToken, "Removal Confirmation Org");
+
+    const memberContext = await browser.newContext(baseURL ? { baseURL } : {});
+    const memberPage = await memberContext.newPage();
+    const member = await registerVerifiedUser(memberPage, "Removal Target");
+    const memberToken = await loginForAccessToken(memberPage, member.email, member.password);
+    const invited = await page.request.post(`/api/v1/orgs/${organization.id}/invitations`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+      data: { email: member.email, role: "AGENT" },
+    });
+    expect(invited.status()).toBe(201);
+
+    const invitationUrl = await waitForEmailActionUrl(member.email, "Accept invitation");
+    const invitationToken = new URL(invitationUrl).hash.replace(/^#token=/, "");
+    expect(invitationToken).toBeTruthy();
+    const accepted = await memberPage.request.post("/api/v1/orgs/invitations/accept", {
+      headers: { authorization: `Bearer ${memberToken}` },
+      data: { token: invitationToken },
+    });
+    expect(accepted.status()).toBe(200);
+
+    await signInThroughUi(page, owner.email, owner.password);
+    await page.goto(`/dashboard/${organization.id}/members`);
+    const memberRow = page.getByRole("row").filter({ hasText: member.email });
+    await expect(memberRow).toBeVisible();
+
+    await memberRow.getByRole("button", { name: "Remove" }).click();
+    const confirmation = page.getByRole("alertdialog");
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(memberRow).toBeVisible();
+
+    await memberRow.getByRole("button", { name: "Remove" }).click();
+    await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(memberRow).toHaveCount(0);
+
+    await memberContext.close();
+  });
+
   test("allows organizations with the same name", async ({ page }) => {
     const user = await registerVerifiedUser(page);
     const token = await loginForAccessToken(page, user.email, user.password);

@@ -24,6 +24,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "../../../../../components/confirm-dialog";
 import { Can, useOrg } from "../../../../../components/org/org-provider";
 import { Button } from "../../../../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../../../components/ui/card";
@@ -183,19 +184,22 @@ export default function MembersPage() {
         header: "Actions",
         cell: ({ row }) => (
           <Can permission={Permission.MEMBERS_REMOVE}>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={removeMutation.isPending}
-              onClick={() => {
-                if (window.confirm(`Remove ${row.original.name} from this organization?`)) {
-                  removeMutation.mutate(row.original.userId);
-                }
-              }}
+            <ConfirmDialog
+              title="Remove member?"
+              description={`Are you sure you want to remove ${row.original.name} from this organization?`}
+              confirmLabel="Remove"
+              destructive
+              onConfirm={() => removeMutation.mutate(row.original.userId)}
             >
-              Remove
-            </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={removeMutation.isPending}
+              >
+                Remove
+              </Button>
+            </ConfirmDialog>
           </Can>
         ),
       },

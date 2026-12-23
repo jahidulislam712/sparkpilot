@@ -1,5 +1,10 @@
 # Development log
 
+## P7-06: Confirmation dialogs
+
+- Added a shared accessible AlertDialog wrapper with confirm and cancel coverage.
+- Confirmed member removal, platform-admin sign-out, and organization restore; added a Playwright member-removal flow.
+
 ## P7-10: Pending invitations
 
 - Added verified-user pending invitation listing and accept-by-id transaction.

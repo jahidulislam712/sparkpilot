@@ -69,3 +69,4 @@
 | jsdom                           |           31.0.1 | Browser-like Vitest environment |
 | TanStack Table                  |            8.21.3 | Accessible client-side member sorting, filtering, and pagination |
 | Radix Dialog                    |            1.3.6 | Accessible organization invitation dialog |
+| Radix Alert Dialog              |            1.2.6 | Accessible confirmation dialogs for sensitive actions |
