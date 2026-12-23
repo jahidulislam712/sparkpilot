@@ -24,7 +24,7 @@ describe("ConfirmDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove member" }));
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Remove", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
 
     expect(onConfirm).toHaveBeenCalledOnce();
   });

@@ -323,62 +323,84 @@ export default function MembersPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-md border">
-                <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40">
-                    {table.getHeaderGroups().map((headerGroup) => (
-                      <tr key={headerGroup.id}>
-                        {headerGroup.headers.map((header) => (
-                          <th key={header.id} className="px-3 py-2 text-left font-medium">
-                            {header.isPlaceholder
-                              ? null
-                              : flexRender(header.column.columnDef.header, header.getContext())}
-                          </th>
-                        ))}
-                      </tr>
-                    ))}
-                  </thead>
-                  <tbody>
-                    {table.getRowModel().rows.map((row) => (
-                      <tr key={row.id} className="border-b last:border-0">
-                        {row.getVisibleCells().map((cell) => (
-                          <td key={cell.id} className="px-3 py-3">
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {table.getRowModel().rows.length === 0 && (
-                <p className="text-sm text-muted-foreground">No members match your filter.</p>
-              )}
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
-                  Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => table.previousPage()}
-                    disabled={!table.getCanPreviousPage()}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => table.nextPage()}
-                    disabled={!table.getCanNextPage()}
-                  >
-                    Next
-                  </Button>
+              {membersQuery.data?.data.length === 0 ? (
+                <div className="rounded-md border border-dashed px-6 py-10 text-center">
+                  <p className="font-medium">No teammates yet</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Invite someone to start collaborating.
+                  </p>
+                  <Can permission={Permission.MEMBERS_INVITE}>
+                    <Button
+                      type="button"
+                      className="mt-4"
+                      size="sm"
+                      onClick={() => setInviteOpen(true)}
+                    >
+                      <UserPlus />
+                      Invite your first teammate
+                    </Button>
+                  </Can>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto rounded-md border">
+                    <table className="w-full text-sm">
+                      <thead className="border-b bg-muted/40">
+                        {table.getHeaderGroups().map((headerGroup) => (
+                          <tr key={headerGroup.id}>
+                            {headerGroup.headers.map((header) => (
+                              <th key={header.id} className="px-3 py-2 text-left font-medium">
+                                {header.isPlaceholder
+                                  ? null
+                                  : flexRender(header.column.columnDef.header, header.getContext())}
+                              </th>
+                            ))}
+                          </tr>
+                        ))}
+                      </thead>
+                      <tbody>
+                        {table.getRowModel().rows.map((row) => (
+                          <tr key={row.id} className="border-b last:border-0">
+                            {row.getVisibleCells().map((cell) => (
+                              <td key={cell.id} className="px-3 py-3">
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {table.getRowModel().rows.length === 0 && (
+                    <p className="text-sm text-muted-foreground">No members match your filter.</p>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">
+                      Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => table.previousPage()}
+                        disabled={!table.getCanPreviousPage()}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => table.nextPage()}
+                        disabled={!table.getCanNextPage()}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           )}
         </CardContent>
@@ -435,7 +457,23 @@ export default function MembersPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No pending invitations.</p>
+              <div className="rounded-md border border-dashed px-6 py-8 text-center">
+                <p className="font-medium">No pending invitations</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Invite someone to join this organization.
+                </p>
+                <Can permission={Permission.MEMBERS_INVITE}>
+                  <Button
+                    type="button"
+                    className="mt-4"
+                    size="sm"
+                    onClick={() => setInviteOpen(true)}
+                  >
+                    <UserPlus />
+                    Invite your first teammate
+                  </Button>
+                </Can>
+              </div>
             )}
           </CardContent>
         </Card>

@@ -1,5 +1,10 @@
 # Development log
 
+## P7-11: Organization overview
+
+- Added a role-aware organization overview with member count, quick actions, inbox access, and a read-only summary.
+- Added first-action empty states for members and pending invitations.
+
 ## P7-06: Confirmation dialogs
 
 - Added a shared accessible AlertDialog wrapper with confirm and cancel coverage.
