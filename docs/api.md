@@ -119,6 +119,8 @@ The organization module generates a normalized slug and retries collisions with 
 The same name may create multiple organizations with different slugs.
 Each user can own at most 5 organizations. A sixth create returns `409 ORGANIZATION_LIMIT_REACHED`.
 
+Tenant organization routes return `403 ORGANIZATION_SUSPENDED` when a member tries to access a suspended organization.
+
 ## Invitation preview and signup
 
 `POST /api/v1/orgs/invitations/preview` accepts `{ "token": "<invitation-token>" }` publicly and returns `organizationName`, `email`, `accountExists`, and `role`.

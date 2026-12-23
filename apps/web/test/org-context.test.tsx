@@ -166,6 +166,39 @@ describe("OrgProvider and useOrg", () => {
     expect(await screen.findByText("404 not found")).toBeInTheDocument();
   });
 
+  it("shows the suspended organization page for a known suspended id", async () => {
+    nav.params = { orgId: "suspended" };
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/orgs/suspended")) {
+        return json(
+          {
+            status: 403,
+            code: "ORGANIZATION_SUSPENDED",
+            detail: "This organization is suspended",
+          },
+          403,
+        );
+      }
+      return json({ data: [], meta: { total: 0 } });
+    });
+
+    renderTree(
+      <OrgRouteGate supportEmail="help@example.test">
+        <p>Private organization content</p>
+      </OrgRouteGate>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Organization suspended" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "help@example.test" })).toHaveAttribute(
+      "href",
+      "mailto:help@example.test",
+    );
+    expect(screen.queryByText("Private organization content")).not.toBeInTheDocument();
+  });
+
   it("reports empty and error states", async () => {
     respondWith([]);
     const empty = renderTree(<Probe />);
@@ -253,6 +286,21 @@ describe("<Can>", () => {
 });
 
 describe("inside /dashboard/[orgId]", () => {
+  it("renders Forbidden when a VIEWER opens a write URL directly", async () => {
+    respondWith([org("a", "VIEWER")]);
+    nav.params = { orgId: "a" };
+    nav.pathname = "/dashboard/a/settings";
+
+    renderTree(
+      <OrgRouteGate>
+        <p>Organization settings</p>
+      </OrgRouteGate>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    expect(screen.queryByText("Organization settings")).not.toBeInTheDocument();
+  });
+
   it("shows a VIEWER read-only navigation with links under the active organization", async () => {
     respondWith([org("a", "VIEWER")]);
     nav.params = { orgId: "a" };

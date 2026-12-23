@@ -20,6 +20,10 @@ export function fetchMyOrganizations(init?: {
   return apiFetch<OrganizationListResponse>("/orgs", init?.signal ? { signal: init.signal } : {});
 }
 
+export function fetchOrganization(orgId: string): Promise<OrganizationResource> {
+  return apiFetch<OrganizationResource>(`/orgs/${encodeURIComponent(orgId)}`);
+}
+
 export function createOrganization(input: CreateOrganizationInput): Promise<OrganizationResource> {
   return apiFetch<OrganizationResource>("/orgs", {
     method: "POST",

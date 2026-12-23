@@ -20,6 +20,12 @@ export function createLoadOrg(repository: OrganizationAccessRepository): Request
     }
 
     const { orgId } = getValidatedParams<{ orgId: string }>(request);
+    if (repository.findOrganizationAccessStatus) {
+      const status = await repository.findOrganizationAccessStatus(request.auth.userId, orgId);
+      if (status === "suspended") {
+        throw new AppError(403, "ORGANIZATION_SUSPENDED", "This organization is suspended");
+      }
+    }
     const access = await repository.findActiveOrganizationAccess(request.auth.userId, orgId);
 
     if (!access) {

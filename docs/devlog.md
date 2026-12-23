@@ -1,5 +1,10 @@
 # Development log
 
+## P7-14: State pages and permission UX
+
+- Added forbidden, suspended, offline, read-only, loading, and global error states.
+- Added suspended organization API errors and direct-write URL permission checks.
+
 ## Password reset concurrency
 
 - Lock users before email and refresh tokens during auth transactions to avoid conflicting lock orders.

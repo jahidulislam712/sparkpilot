@@ -306,9 +306,9 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** ADMIN has no danger zone and the API returns 403; delete then restore; audit rows visible.
 
 ### P7-14 State pages and permission UX
-- [ ] `Forbidden` component for pages opened by typed URL without permission (hiding nav is not enough).
-- [ ] Suspended org: distinct API code `ORGANIZATION_SUSPENDED` and a clear page with the support email (env).
-- [ ] Global `not-found.tsx`, `error.tsx` (shows the request id), `loading.tsx` skeletons for dashboard and admin, offline banner, read-only banner for VIEWER.
+- [x] `Forbidden` component for pages opened by typed URL without permission (hiding nav is not enough).
+- [x] Suspended org: distinct API code `ORGANIZATION_SUSPENDED` and a clear page with the support email (env).
+- [x] Global `not-found.tsx`, `error.tsx` (shows the request id), `loading.tsx` skeletons for dashboard and admin, offline banner, read-only banner for VIEWER.
 **Test:** Playwright: VIEWER opens a write URL → Forbidden; suspended org → suspended page.
 
 ### P7-15 Responsive shell and accessibility

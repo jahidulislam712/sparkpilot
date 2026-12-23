@@ -82,6 +82,9 @@ describe.skipIf(!databaseUrl)("organization access repository", () => {
     await expect(
       repository.findActiveOrganizationAccess(account.user.id, organization.id),
     ).resolves.toBeNull();
+    await expect(
+      repository.findOrganizationAccessStatus?.(account.user.id, organization.id),
+    ).resolves.toBe("suspended");
 
     await db.orm.public.Organization.whereUnique({ id: organization.id }).update({
       status: "ACTIVE",

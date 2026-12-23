@@ -251,6 +251,8 @@ test.describe("organization context and permissions", () => {
     );
     await expect(viewerNav.getByRole("link", { name: "Members" })).toHaveCount(0);
     await expect(viewerNav.getByRole("link", { name: "Settings" })).toHaveCount(0);
+    await viewerPage.goto(`/dashboard/${organization.id}/settings`);
+    await expect(viewerPage.getByRole("heading", { name: "Forbidden" })).toBeVisible();
 
     // Forged calls bypass the UI and are still rejected by the API.
     const forgedInvite = await viewerPage.request.post(

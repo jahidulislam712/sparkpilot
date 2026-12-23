@@ -8,6 +8,7 @@ import { OrgProvider } from "../../components/org/org-provider";
 import { OrgSwitcher } from "../../components/org/org-switcher";
 import { InvitationBadge } from "../../components/dashboard/invitation-badge";
 import { requireSessionMarker } from "../../lib/server-session";
+import { ReadOnlyBanner } from "../../components/state/read-only-banner";
 
 export default async function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
   await requireSessionMarker();
@@ -37,7 +38,10 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
               <UserMenu />
             </div>
           </header>
-          <main className="p-4 md:p-6">{children}</main>
+          <main className="p-4 md:p-6">
+            <ReadOnlyBanner />
+            {children}
+          </main>
         </div>
       </div>
     </OrgProvider>
