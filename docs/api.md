@@ -81,6 +81,19 @@ Access tokens carry the refresh-session family ID in `sid`. Logout, logout-all, 
 Tokens without `sid`, invalid tokens, and expired tokens return `401 INVALID_ACCESS_TOKEN`.
 Keep production `ACCESS_TOKEN_TTL_MINUTES` near 15 minutes; do not extend it to replace refresh-token rotation.
 
+## Bots
+
+Tenant bot routes use `/api/v1/orgs/:orgId/bots`.
+
+- `POST /api/v1/orgs/:orgId/bots` creates a bot and returns `201`.
+- `GET /api/v1/orgs/:orgId/bots` lists active, non-deleted bots.
+- `GET /api/v1/orgs/:orgId/bots/:botId` gets one bot.
+- `PATCH /api/v1/orgs/:orgId/bots/:botId` updates one or more bot fields.
+- `DELETE /api/v1/orgs/:orgId/bots/:botId` soft deletes a bot and returns `204`.
+
+Create and update payloads use bare hostnames in `allowedDomains`; URLs, wildcards, ports, and paths are rejected.
+`publicKey` is generated and safe to embed publicly. `embeddingModel` comes from `EMBEDDING_PROVIDER`.
+
 ## Registration
 
 `POST /auth/register` accepts:

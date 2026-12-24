@@ -331,7 +331,7 @@ Goal: empty workspace every later chunk plugs into.
 # PHASE 8: Bots
 
 ### P8-01 Bots API
-- [ ] CRUD under `/orgs/:orgId/bots`: `publicKey`, `allowedDomains` (validated hostnames), `systemPrompt`, `welcomeMessage`, `theme`, `enabledTools`, `embeddingModel` from env, soft delete
+- [x] CRUD under `/orgs/:orgId/bots`: `publicKey`, `allowedDomains` (validated hostnames), `systemPrompt`, `welcomeMessage`, `theme`, `enabledTools`, `embeddingModel` from env, soft delete
 **Test:** CRUD, isolation, invalid domains.
 
 ### P8-02 Bots list UI

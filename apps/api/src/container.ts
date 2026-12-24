@@ -9,6 +9,7 @@ import {
   createPlatformOrganizationRepository,
   createPlatformUserRepository,
   createPlatformObservabilityRepository,
+  createBotRepository,
   type DatabaseClient,
   type AuthSessionRepository,
   type OrganizationAccessRepository,
@@ -50,6 +51,7 @@ import {
   type AdminAuditService,
   type AdminJobService,
 } from "./modules/platform/platform-observability.service.js";
+import { createBotService, type BotService } from "./modules/bot/bot.service.js";
 
 export interface Services {
   auth: AuthService;
@@ -68,6 +70,7 @@ export interface Services {
   adminObservability: AdminObservabilityService;
   adminAudit: AdminAuditService;
   adminJob: AdminJobService;
+  bot: BotService;
 }
 
 export function createServices(
@@ -85,6 +88,7 @@ export function createServices(
   const platformOrganizationRepository = createPlatformOrganizationRepository(database);
   const platformUserRepository = createPlatformUserRepository(database);
   const platformObservabilityRepository = createPlatformObservabilityRepository(database);
+  const botRepository = createBotRepository(database);
   const adminOrganization =
     overrides.adminOrganization ?? createAdminOrganizationService(platformOrganizationRepository);
   const adminUser = overrides.adminUser ?? createAdminUserService(platformUserRepository);
@@ -126,6 +130,12 @@ export function createServices(
       repository: organizationMembershipRepository,
       audit,
     });
+  const bot =
+    overrides.bot ??
+    createBotService({
+      repository: botRepository,
+      embeddingModel: config.EMBEDDING_PROVIDER,
+    });
 
   return {
     auth,
@@ -145,6 +155,7 @@ export function createServices(
     adminObservability,
     adminAudit,
     adminJob,
+    bot,
     organizationAccessRepository:
       overrides.organizationAccessRepository ?? organizationAccessRepository,
   };

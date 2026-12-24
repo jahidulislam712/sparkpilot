@@ -1,5 +1,10 @@
 # Development log
 
+## P8-01: Bots API
+
+- Added tenant bot CRUD with generated public keys, hostname validation, embedding provider, and soft delete.
+- Added bot service, HTTP isolation, and schema validation tests.
+
 ## Resend mail delivery
 
 - Added Resend email mode with sender and API-key validation plus safe 10-second delivery failures.

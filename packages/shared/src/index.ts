@@ -4,3 +4,4 @@ export * from "./membership.schema.js";
 export * from "./organization.schema.js";
 export * from "./audit.schema.js";
 export * from "./platform-user.schema.js";
+export * from "./bot.schema.js";
