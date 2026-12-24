@@ -70,7 +70,10 @@ describe("organization overview", () => {
       "href",
       "/dashboard/a/members",
     );
-    expect(screen.getByRole("button", { name: "Create bot" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Manage bots" })).toHaveAttribute(
+      "href",
+      "/dashboard/a/bots",
+    );
   });
 
   it("shows AGENT inbox shortcut without member or bot write actions", async () => {

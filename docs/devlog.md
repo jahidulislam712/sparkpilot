@@ -1,5 +1,20 @@
 # Development log
 
+## P8-03: Bot settings and install snippet
+
+- Added bot settings route with live appearance preview, allowed-domain editing, and install snippet tabs.
+- Linked bot rows to settings and added web coverage for preview and snippet rendering.
+
+## P8-02: Bots list UI
+
+- Added a tenant-aware bots table with create, delete, active status toggles, and optimistic rollback.
+- Added bot API helpers and focused web coverage for bot operations and permission actions.
+
+## P8-01: Bots API
+
+- Added tenant bot CRUD with generated public keys, hostname validation, embedding provider, and soft delete.
+- Added bot service, HTTP isolation, and schema validation tests.
+
 ## Resend mail delivery
 
 - Added Resend email mode with sender and API-key validation plus safe 10-second delivery failures.
