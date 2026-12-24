@@ -1,5 +1,10 @@
 # Development log
 
+## P8-02: Bots list UI
+
+- Added a tenant-aware bots table with create, delete, active status toggles, and optimistic rollback.
+- Added bot API helpers and focused web coverage for bot operations and permission actions.
+
 ## P8-01: Bots API
 
 - Added tenant bot CRUD with generated public keys, hostname validation, embedding provider, and soft delete.

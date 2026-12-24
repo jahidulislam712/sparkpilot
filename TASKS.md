@@ -335,7 +335,7 @@ Goal: empty workspace every later chunk plugs into.
 **Test:** CRUD, isolation, invalid domains.
 
 ### P8-02 Bots list UI
-- [ ] Table with status toggle (optimistic update with rollback), create/delete
+- [x] Table with status toggle (optimistic update with rollback), create/delete
 
 ### P8-03 Bot settings and install snippet
 - [ ] Settings form with live appearance preview; "Install" tab showing `<script src=".../widget.js" data-bot-id="…" async>`

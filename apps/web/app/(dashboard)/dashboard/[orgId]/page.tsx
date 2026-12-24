@@ -83,16 +83,14 @@ export default function DashboardPage() {
             <Can
               permission={Permission.BOTS_CREATE}
               fallback={
-                <p className="text-sm text-muted-foreground">
-                  {role === MemberRole.VIEWER ? "Read-only bot summary" : "Bots available soon"}
-                </p>
+                <Button type="button" variant="outline" size="sm" asChild>
+                  <Link href={orgPath(orgId as string, "/bots")}>View bots</Link>
+                </Button>
               }
             >
-              <Button type="button" size="sm" disabled title="Available after P8">
-                <Bot className="h-4 w-4" />
-                Create bot
+              <Button type="button" size="sm" asChild>
+                <Link href={orgPath(orgId as string, "/bots")}>Manage bots</Link>
               </Button>
-              <p className="mt-2 text-xs text-muted-foreground">Available after P8</p>
             </Can>
           </CardContent>
         </Card>
