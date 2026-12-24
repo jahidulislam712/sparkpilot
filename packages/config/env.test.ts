@@ -4,6 +4,8 @@ let parseEnv: typeof import("./src/env").parseEnv;
 
 beforeAll(async () => {
   vi.stubEnv("DATABASE_URL", "postgresql://test:test@localhost:5432/test");
+  vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("EMAIL_MODE", "console");
   ({ parseEnv } = await import("./src/env"));
 });
 
