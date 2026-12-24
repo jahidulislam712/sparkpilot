@@ -2,7 +2,7 @@ import type { BotRepository } from "@sparkpilot/db";
 import type { BotResource } from "@sparkpilot/shared";
 import { describe, expect, it, vi } from "vitest";
 
-import { createBotService } from "../../../../src/modules/bot/bot.service.js";
+import { createBotService } from "../../../src/modules/bot/bot.service.js";
 
 const bot: BotResource = {
   id: "bot-1",
