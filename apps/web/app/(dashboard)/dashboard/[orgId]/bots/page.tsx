@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -220,7 +221,14 @@ export default function BotsPage() {
                 <tbody>
                   {botsQuery.data?.data.map((bot: BotResource) => (
                     <tr key={bot.id} className="border-b last:border-0">
-                      <td className="px-3 py-3 font-medium">{bot.name}</td>
+                      <td className="px-3 py-3 font-medium">
+                        <Link
+                          href={`/dashboard/${orgId}/bots/${bot.id}`}
+                          className="hover:underline"
+                        >
+                          {bot.name}
+                        </Link>
+                      </td>
                       <td className="px-3 py-3">
                         <Can
                           permission={Permission.BOTS_UPDATE}
@@ -258,24 +266,31 @@ export default function BotsPage() {
                         {new Date(bot.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-3 py-3 text-right">
-                        <Can permission={Permission.BOTS_DELETE}>
-                          <ConfirmDialog
-                            title="Delete bot?"
-                            description={`This soft-deletes ${bot.name}. It will no longer be available to widget users.`}
-                            confirmLabel="Delete"
-                            destructive
-                            onConfirm={() => deleteMutation.mutate(bot.id)}
-                          >
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              disabled={deleteMutation.isPending}
-                            >
-                              Delete
+                        <div className="flex justify-end gap-2">
+                          <Can permission={Permission.BOTS_UPDATE}>
+                            <Button asChild type="button" variant="outline" size="sm">
+                              <Link href={`/dashboard/${orgId}/bots/${bot.id}`}>Settings</Link>
                             </Button>
-                          </ConfirmDialog>
-                        </Can>
+                          </Can>
+                          <Can permission={Permission.BOTS_DELETE}>
+                            <ConfirmDialog
+                              title="Delete bot?"
+                              description={`This soft-deletes ${bot.name}. It will no longer be available to widget users.`}
+                              confirmLabel="Delete"
+                              destructive
+                              onConfirm={() => deleteMutation.mutate(bot.id)}
+                            >
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                disabled={deleteMutation.isPending}
+                              >
+                                Delete
+                              </Button>
+                            </ConfirmDialog>
+                          </Can>
+                        </div>
                       </td>
                     </tr>
                   ))}

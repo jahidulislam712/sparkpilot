@@ -1,5 +1,10 @@
 # Development log
 
+## P8-03: Bot settings and install snippet
+
+- Added bot settings route with live appearance preview, allowed-domain editing, and install snippet tabs.
+- Linked bot rows to settings and added web coverage for preview and snippet rendering.
+
 ## P8-02: Bots list UI
 
 - Added a tenant-aware bots table with create, delete, active status toggles, and optimistic rollback.

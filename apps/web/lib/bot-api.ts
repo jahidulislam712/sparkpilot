@@ -13,6 +13,10 @@ export function fetchOrganizationBots(organizationId: string): Promise<BotListRe
   return apiFetch<BotListResponse>(`/orgs/${organizationId}/bots`);
 }
 
+export function fetchOrganizationBot(organizationId: string, botId: string): Promise<BotResource> {
+  return apiFetch<BotResource>(`/orgs/${organizationId}/bots/${botId}`);
+}
+
 export function createOrganizationBot(
   organizationId: string,
   input: CreateBotInput,

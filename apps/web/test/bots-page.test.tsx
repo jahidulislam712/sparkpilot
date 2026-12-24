@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import BotsPage from "../app/(dashboard)/dashboard/[orgId]/bots/page";
+import BotSettingsPage from "../app/(dashboard)/dashboard/[orgId]/bots/[botId]/page";
 import { clearApiSession, setApiAccessToken } from "../lib/api-client";
 import { clearLastUsedOrgId } from "../lib/last-used-org";
 import { nav, resetNavigation } from "./navigation-mock";
@@ -50,6 +51,34 @@ afterEach(() => {
 });
 
 describe("bots page", () => {
+  it("shows live settings preview and install snippet", async () => {
+    const user = userEvent.setup();
+    nav.params = { orgId: "a", botId: "bot-1" };
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/orgs/a/bots/bot-1") && init?.method === "PATCH") {
+        return json({ ...supportBot, welcomeMessage: "Hello from Support" });
+      }
+      if (url.endsWith("/orgs/a/bots/bot-1")) {
+        return json(supportBot);
+      }
+      if (url.endsWith("/orgs/a/bots")) {
+        return json({ data: [supportBot], meta: { total: 1 } });
+      }
+      return json({ data: [org("a", MemberRole.OWNER)], meta: { total: 1 } });
+    });
+
+    renderTree(<BotSettingsPage />);
+
+    await user.clear(await screen.findByLabelText("Welcome message"));
+    await user.type(screen.getByLabelText("Welcome message"), "Hello from Support");
+    expect(screen.getByText("Hello from Support")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Install" }));
+    expect(screen.getByText(/widget\.js/)).toBeInTheDocument();
+    expect(screen.getByText(/data-bot-id="bot-1"/)).toBeInTheDocument();
+  });
+
   it("creates and deletes a bot", async () => {
     const user = userEvent.setup();
     let bots = [] as (typeof supportBot)[];

@@ -338,7 +338,7 @@ Goal: empty workspace every later chunk plugs into.
 - [x] Table with status toggle (optimistic update with rollback), create/delete
 
 ### P8-03 Bot settings and install snippet
-- [ ] Settings form with live appearance preview; "Install" tab showing `<script src=".../widget.js" data-bot-id="…" async>`
+- [x] Settings form with live appearance preview; "Install" tab showing `<script src=".../widget.js" data-bot-id="…" async>`
 
 ### P8-04 Setup checklist (after P8-03, P10-08, P12-03)
 - [ ] Overview checklist: create bot → add knowledge (READY) → test in playground → install widget (first visitor session). `GET /orgs/:orgId/setup-status`; dismissible; OWNER/ADMIN only.
