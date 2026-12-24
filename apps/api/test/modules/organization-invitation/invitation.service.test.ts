@@ -9,7 +9,7 @@ import {
 import { MemberRole } from "@sparkpilot/shared";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Mailer } from "../../../src/infrastructure/mailer.js";
+import { MailDeliveryError, type Mailer } from "../../../src/infrastructure/mailer.js";
 import { createInvitationService } from "../../../src/modules/organization/organization-invitation.service.js";
 
 function createRepository(
@@ -54,6 +54,28 @@ function createMailer(): Mailer {
 }
 
 describe("organization invitation service", () => {
+  it("keeps invitation creation successful when email delivery fails", async () => {
+    const repository = createRepository();
+    const mailer: Mailer = {
+      send: vi.fn().mockRejectedValue(new MailDeliveryError("Email provider request failed")),
+    };
+    const service = createInvitationService({
+      repository,
+      mailer,
+      webAppUrl: "https://app.example.test",
+    });
+
+    await expect(
+      service.create("org-1", "Support", "owner-1", {
+        email: "agent@example.test",
+        role: MemberRole.AGENT,
+      }),
+    ).resolves.toMatchObject({
+      id: "invitation-1",
+      email: "agent@example.test",
+    });
+  });
+
   it("previews valid invitations and maps unavailable tokens to 410", async () => {
     const repository = createRepository();
     const service = createInvitationService({

@@ -40,7 +40,7 @@ const envSchema = z
       .string()
       .startsWith("/", "Cookie path must start with /")
       .default("/api/v1/auth"),
-    EMAIL_MODE: z.enum(["smtp", "console"]).default("console"),
+    EMAIL_MODE: z.enum(["smtp", "console", "resend"]).default("console"),
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: optionalPort,
     SMTP_SECURE: z
@@ -54,7 +54,12 @@ const envSchema = z
       .default(false),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
-    SMTP_FROM: z.string().optional(),
+    SMTP_FROM: z.preprocess((value) => (value === "" ? undefined : value), z.string().optional()),
+    EMAIL_FROM: z.preprocess((value) => (value === "" ? undefined : value), z.string().optional()),
+    RESEND_API_KEY: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().min(1).optional(),
+    ),
     MAILPIT_SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
     MAILPIT_HTTP_PORT: z.coerce.number().int().min(1).max(65535).default(8025),
     LLM_PROVIDER: z
@@ -85,6 +90,22 @@ const envSchema = z
     NEXT_PUBLIC_WIDGET_URL: optionalUrl,
   })
   .superRefine((value, context) => {
+    if (value.EMAIL_MODE === "resend") {
+      if (!value.RESEND_API_KEY) {
+        context.addIssue({
+          code: "custom",
+          path: ["RESEND_API_KEY"],
+          message: "Required when EMAIL_MODE is resend",
+        });
+      }
+      if (!(value.EMAIL_FROM ?? value.SMTP_FROM)) {
+        context.addIssue({
+          code: "custom",
+          path: ["EMAIL_FROM"],
+          message: "EMAIL_FROM or SMTP_FROM is required when EMAIL_MODE is resend",
+        });
+      }
+    }
     if (value.NODE_ENV === "production") {
       if (!value.JWT_SECRET) {
         context.addIssue({

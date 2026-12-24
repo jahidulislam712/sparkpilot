@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import pino from "pino";
 
 import { hashPassword, verifyPassword } from "./password.js";
 import { AppError } from "../../errors/AppError.js";
@@ -23,10 +24,12 @@ import type {
   UpdateProfileInput,
   VerifyEmailInput,
 } from "@sparkpilot/shared";
-import type { Mailer } from "../../infrastructure/mailer.js";
+import { MailDeliveryError, type Mailer } from "../../infrastructure/mailer.js";
 import { verifyEmailMessage } from "./verify-email.message.js";
 import { passwordResetMessage } from "./password-reset.message.js";
 import { createAccessToken, type AccessTokenConfig } from "./access-token.js";
+
+const mailLogger = pino({ name: "sparkpilot-auth-mail" });
 
 export interface AuthUser {
   id: string;
@@ -179,10 +182,18 @@ export function createAuthService({
           emailVerificationExpiresAt: verificationExpiresAt,
         });
 
-        await mailer.send({
-          to: input.email,
-          ...verifyEmailMessage({ token: verificationToken, webAppUrl }),
-        });
+        try {
+          await mailer.send({
+            to: input.email,
+            ...verifyEmailMessage({ token: verificationToken, webAppUrl }),
+          });
+        } catch (error) {
+          if (error instanceof MailDeliveryError) {
+            mailLogger.error({ errorName: error.name }, "Email delivery failed");
+          } else {
+            throw error;
+          }
+        }
         return account;
       } catch (error) {
         if (error instanceof DuplicateEmailError) {
@@ -315,10 +326,18 @@ export function createAuthService({
         return;
       }
 
-      await mailer.send({
-        to: input.email,
-        ...passwordResetMessage({ token, webAppUrl }),
-      });
+      try {
+        await mailer.send({
+          to: input.email,
+          ...passwordResetMessage({ token, webAppUrl }),
+        });
+      } catch (error) {
+        if (error instanceof MailDeliveryError) {
+          mailLogger.error({ errorName: error.name }, "Email delivery failed");
+        } else {
+          throw error;
+        }
+      }
     },
 
     async resetPassword(input) {
@@ -387,10 +406,18 @@ export function createAuthService({
         };
       }
 
-      await mailer.send({
-        to: input.email,
-        ...verifyEmailMessage({ token, webAppUrl }),
-      });
+      try {
+        await mailer.send({
+          to: input.email,
+          ...verifyEmailMessage({ token, webAppUrl }),
+        });
+      } catch (error) {
+        if (error instanceof MailDeliveryError) {
+          mailLogger.error({ errorName: error.name }, "Email delivery failed");
+        } else {
+          throw error;
+        }
+      }
       return {
         message: "If the account needs verification, an email has been sent.",
       };

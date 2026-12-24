@@ -14,6 +14,7 @@ import { AppError } from "../../../src/errors/AppError";
 import { verifyAccessToken } from "../../../src/modules/auth/access-token";
 import { createAuthService } from "../../../src/modules/auth/auth.service";
 import { hashPassword, verifyPassword } from "../../../src/modules/auth/password";
+import { MailDeliveryError } from "../../../src/infrastructure/mailer";
 
 const database = createDatabaseClient(
   "postgresql://sparkpilot:sparkpilot@127.0.0.1:5433/sparkpilot",
@@ -136,6 +137,34 @@ describe("auth service", () => {
         text: expect.stringContaining("https://app.example.test/verify-email#token="),
       }),
     );
+  });
+
+  it("keeps registration successful when verification email delivery fails", async () => {
+    const authRepository = createAuthRepositoryStub({
+      register: vi.fn().mockResolvedValue({
+        user: { id: "user-1", email: "ada@example.com", name: "Ada" },
+      }),
+    });
+    const mailer = {
+      send: vi.fn().mockRejectedValue(new MailDeliveryError("Email provider request failed")),
+    };
+    const service = createAuthService({
+      authRepository,
+      mailer,
+      accessToken: accessTokenConfig,
+      webAppUrl,
+      refreshTokenDays,
+    });
+
+    await expect(
+      service.register({
+        email: "ada@example.com",
+        name: "Ada",
+        password: "correct horse battery",
+      }),
+    ).resolves.toMatchObject({
+      user: { id: "user-1", email: "ada@example.com", name: "Ada" },
+    });
   });
 
   it("resends only for eligible unverified accounts and hashes the token", async () => {

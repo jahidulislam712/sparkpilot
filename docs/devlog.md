@@ -1,5 +1,10 @@
 # Development log
 
+## Resend mail delivery
+
+- Added Resend email mode with sender and API-key validation plus safe 10-second delivery failures.
+- Mail delivery failures preserve registration, verification, reset, and invitation success responses.
+
 ## Web image configuration
 
 - Moved dashboard environment validation and tests into the web app.
