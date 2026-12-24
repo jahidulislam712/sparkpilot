@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { JsonValue } from "./audit.schema.js";
 
 export const botParamsSchema = z
   .object({
@@ -83,9 +84,9 @@ export interface BotResource {
   publicKey: string;
   systemPrompt: string;
   welcomeMessage: string;
-  theme: Record<string, unknown>;
-  allowedDomains: string[];
-  enabledTools: string[];
+  theme: Record<string, JsonValue>;
+  allowedDomains: readonly string[];
+  enabledTools: readonly string[];
   embeddingModel: string;
   isActive: boolean;
   handoffEnabled: boolean;
