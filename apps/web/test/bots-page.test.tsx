@@ -78,7 +78,7 @@ describe("bots page", () => {
     expect(await screen.findByText("No bots yet")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create bot" }));
     await user.type(screen.getByLabelText("Name"), "Support");
-    const createButtons = screen.getAllByRole("button", { name: "Create bot", exact: true });
+    const createButtons = screen.getAllByRole("button", { name: "Create bot" });
     await user.click(createButtons[createButtons.length - 1] as HTMLElement);
 
     expect(await screen.findByText("Support")).toBeInTheDocument();

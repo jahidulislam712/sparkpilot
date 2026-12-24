@@ -12,6 +12,7 @@ import { Bot, Loader2, Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { ConfirmDialog } from "../../../../../components/confirm-dialog";
 import { Can, useOrg } from "../../../../../components/org/org-provider";
@@ -42,6 +43,8 @@ function errorDetail(error: unknown): string {
   return error instanceof ApiError ? error.detail : "Request failed";
 }
 
+type CreateBotFormInput = z.input<typeof createBotSchema>;
+
 export default function BotsPage() {
   const { organization } = useOrg();
   const orgId = organization?.id;
@@ -54,7 +57,7 @@ export default function BotsPage() {
     enabled: orgId !== undefined,
   });
 
-  const createForm = useForm<CreateBotInput>({
+  const createForm = useForm<CreateBotFormInput, unknown, CreateBotInput>({
     resolver: zodResolver(createBotSchema),
     defaultValues: {
       name: "",
