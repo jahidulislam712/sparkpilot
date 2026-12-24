@@ -20,7 +20,7 @@ import {
 import type { Env } from "@sparkpilot/config/env";
 
 import { createAuthService, type AuthService } from "./modules/auth/auth.service.js";
-import { createMailer } from "./infrastructure/mailer.js";
+import { buildMailerConfig, createMailer } from "./infrastructure/mailer.js";
 import {
   createInvitationService,
   type InvitationService,
@@ -94,20 +94,7 @@ export function createServices(
   const adminAudit =
     overrides.adminAudit ?? createAdminAuditService(platformObservabilityRepository);
   const adminJob = overrides.adminJob ?? createAdminJobService(platformObservabilityRepository);
-  const mailer = createMailer(
-    config.EMAIL_MODE === "console"
-      ? { mode: "console" }
-      : {
-          mode: "smtp",
-          host: config.SMTP_HOST ?? "127.0.0.1",
-          port: config.SMTP_PORT ?? config.MAILPIT_SMTP_PORT,
-          secure: config.SMTP_SECURE,
-          from: config.SMTP_FROM ?? "no-reply@sparkpilot.local",
-          ...(config.SMTP_USER && config.SMTP_PASS
-            ? { user: config.SMTP_USER, pass: config.SMTP_PASS }
-            : {}),
-        },
-  );
+  const mailer = createMailer(buildMailerConfig(config));
 
   const auth =
     overrides.auth ??

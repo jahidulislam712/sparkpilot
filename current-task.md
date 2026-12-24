@@ -1,8 +1,7 @@
-Read AGENTS.md first. One chunk, apps/web: fix review findings in the URL-based organization context.
-1. org-provider.tsx: call notFound() only when the unknown id is confirmed by a successful fresh fetch (`isFetchedAfterMount && !isFetching && !query.isError`); on a failed refetch show the error state with Retry, never a 404.
-2. org-provider.tsx: `status` is "ready" for an orgId route only when `organization` is non-null; otherwise "loading".
-3. Make the unknown-org 404 render inside the dashboard shell (sidebar and header stay): do the check in a client component rendered from app/(dashboard)/dashboard/[orgId]/layout.tsx and add app/(dashboard)/dashboard/not-found.tsx. Verify by opening /dashboard/not-a-real-org; report what renders.
-4. switchOrgPath: keep only the first path segment after the org id (/dashboard/a/bots/x -> /dashboard/b/bots); drop deeper segments and the query string.
-5. Call setLastUsedOrgId when the provider confirms the URL's organization, not only on switch.
-Tests: unknown id -> 404 only after a successful fresh list; a failing refetch shows the error state and no 404; "ready" never occurs without an organization; switchOrgPath cases (/dashboard/a/bots/x, /dashboard/a, query strings); last-used org updated on direct visit.
-Do not commit. Run pnpm check and report files changed, ✅/❌, assumptions, and a Conventional Commit message.
+Read AGENTS.md first. One chunk, apps/api + packages/config: add EMAIL_MODE=resend (Render free blocks SMTP ports 25/465/587).
+1. packages/config env: EMAIL_MODE enum console | smtp | resend; add EMAIL_FROM and RESEND_API_KEY (optional); when EMAIL_MODE is resend, require RESEND_API_KEY and (EMAIL_FROM ?? SMTP_FROM), with no default sender; update .env.example.
+2. apps/api/src/infrastructure/mailer.ts: extend createMailer (do not add a new file): MailerConfig becomes a union (console has no from); add a resend branch using fetch to https://api.resend.com/emails (read the current Resend docs for field names), 10s AbortSignal timeout, Bearer key, and a typed MailDeliveryError that never contains the API key or message content; wrap SMTP send errors in MailDeliveryError too.
+3. Add buildMailerConfig(config) with an exhaustive switch next to where createMailer is called; replace the inline ternary.
+4. Where verification, resend-verification, invitation and password-reset emails are sent after the main action: catch MailDeliveryError, log with pino (no token, no body), and return the normal success response (password reset keeps its generic response).
+Tests (list the commands, do not run them): stubbed fetch for success, 4xx/5xx and timeout, key never in error text; buildMailerConfig per mode; env validation for resend; register and invite still succeed when the mailer fails.
+Write me a commit message but No commit; update docs/devlog.md; report files changed.

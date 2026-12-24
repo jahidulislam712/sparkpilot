@@ -120,4 +120,39 @@ describe("parseEnv", () => {
     expect(env.SMTP_PORT).toBe(1025);
     expect(env.SMTP_SECURE).toBe(false);
   });
+
+  it("requires a sender and API key for Resend email mode", () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot",
+        JWT_SECRET: "local-smoke-only-secret-with-at-least-32-chars",
+        EMAIL_MODE: "resend",
+      }),
+    ).toThrow("RESEND_API_KEY");
+
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot",
+        JWT_SECRET: "local-smoke-only-secret-with-at-least-32-chars",
+        EMAIL_MODE: "resend",
+        RESEND_API_KEY: "re_secret_key",
+      }),
+    ).toThrow("EMAIL_FROM");
+  });
+
+  it("accepts Resend with EMAIL_FROM or SMTP_FROM", () => {
+    const env = parseEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://sparkpilot:sparkpilot@localhost:5432/sparkpilot",
+      JWT_SECRET: "local-smoke-only-secret-with-at-least-32-chars",
+      EMAIL_MODE: "resend",
+      EMAIL_FROM: "no-reply@example.test",
+      RESEND_API_KEY: "re_secret_key",
+    });
+
+    expect(env.EMAIL_MODE).toBe("resend");
+    expect(env.RESEND_API_KEY).toBe("re_secret_key");
+  });
 });

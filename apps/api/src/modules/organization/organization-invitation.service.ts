@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import pino from "pino";
 
 import {
   OrganizationInvitationAccountExistsError,
@@ -23,13 +24,14 @@ import type {
 } from "@sparkpilot/shared";
 
 import { AppError } from "../../errors/AppError.js";
-import type { Mailer } from "../../infrastructure/mailer.js";
+import { MailDeliveryError, type Mailer } from "../../infrastructure/mailer.js";
 import { organizationInvitationMessage } from "./organization-invitation.message.js";
 import { hashPassword } from "../auth/password.js";
 import type { AuthService } from "../auth/auth.service.js";
 import type { AuditService } from "../audit/audit.service.js";
 
 const INVITATION_TTL_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
+const mailLogger = pino({ name: "sparkpilot-invitation-mail" });
 
 export interface InvitationService {
   create(
@@ -115,15 +117,23 @@ export function createInvitationService({
         targetId: invitation.id,
         metadata: { email: input.email, role: input.role },
       });
-      await mailer.send({
-        to: input.email,
-        ...organizationInvitationMessage({
-          token,
-          webAppUrl,
-          organizationName,
-          role: input.role,
-        }),
-      });
+      try {
+        await mailer.send({
+          to: input.email,
+          ...organizationInvitationMessage({
+            token,
+            webAppUrl,
+            organizationName,
+            role: input.role,
+          }),
+        });
+      } catch (error) {
+        if (error instanceof MailDeliveryError) {
+          mailLogger.error({ errorName: error.name }, "Email delivery failed");
+        } else {
+          throw error;
+        }
+      }
       return invitation;
     },
 
